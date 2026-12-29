@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,7 +53,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +65,7 @@ import de.trpriv.app.AppViewModel
 import de.trpriv.app.BuildConfig
 import de.trpriv.app.core.exploits.ExploitDb
 import de.trpriv.app.core.exploits.ExploitMatch
+import de.trpriv.app.core.discovery.TargetDiscovery
 import de.trpriv.app.core.net.HostEntry
 import de.trpriv.app.core.net.NetworkScanner
 import de.trpriv.app.core.report.Cvss31
@@ -102,6 +108,19 @@ fun CampaignDetailScreen(
     var netFound by remember { mutableStateOf<List<HostEntry>>(emptyList()) }
     var netSelected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var netMsg by remember { mutableStateOf("") }
+    // nmap Host-Discovery
+    var nmOpen by remember { mutableStateOf(false) }
+    var nmCidr by remember { mutableStateOf("") }
+    var nmOutput by remember { mutableStateOf("") }
+    var nmFound by remember { mutableStateOf<List<String>>(emptyList()) }
+    var nmSel by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Internet-Suche (crt.sh)
+    var iOpen by remember { mutableStateOf(false) }
+    var iDomain by remember { mutableStateOf("") }
+    var iBusy by remember { mutableStateOf(false) }
+    var iHosts by remember { mutableStateOf<List<TargetDiscovery.ResolvedHost>>(emptyList()) }
+    var iSel by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var iMsg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val exploitMatches = remember(campaign.results) {
@@ -205,6 +224,14 @@ fun CampaignDetailScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text("Netzwerk-Scan & IP-Auswahl")
                             }
+                            OutlinedButton(
+                                onClick = { nmOpen = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("nmap Host-Discovery (Termux)") }
+                            OutlinedButton(
+                                onClick = { iOpen = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Internet-Suche (crt.sh, Domain)") }
                         }
                     }
                 }
@@ -492,6 +519,189 @@ fun CampaignDetailScreen(
                 netScanning = false
             }
         }
+    }
+
+    // nmap Host-Discovery: Befehl für Termux generieren, Output einfügen, Hosts wählen
+    if (nmOpen) {
+        val clipboard = LocalClipboardManager.current
+        val command = remember(nmCidr) { TargetDiscovery.nmapDiscoveryCommand(nmCidr.ifBlank { "<CIDR>" }) }
+        AlertDialog(
+            onDismissRequest = { nmOpen = false },
+            title = { Text("nmap Host-Discovery") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = nmCidr,
+                        onValueChange = { nmCidr = it },
+                        label = { Text("CIDR (z. B. 192.168.1.0/24)") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    Text(
+                        "1. Befehl antippen → kopieren, in Termux ausführen:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        command,
+                        fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { clipboard.setText(AnnotatedString(command)) }
+                    )
+                    Text(
+                        "2. nmap-Output hier einfügen:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = nmOutput,
+                        onValueChange = { nmOutput = it },
+                        label = { Text("nmap-Output (-oN)") },
+                        modifier = Modifier.fillMaxWidth(), minLines = 4
+                    )
+                    OutlinedButton(
+                        enabled = nmOutput.isNotBlank(),
+                        onClick = {
+                            nmFound = TargetDiscovery.parseNmapDiscovery(nmOutput)
+                            nmSel = emptySet()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Auswerten") }
+                    if (nmFound.isNotEmpty()) {
+                        Text(
+                            "${nmFound.size} Host(s) – antippen zum Auswählen:",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        nmFound.forEach { ip ->
+                            val selected = ip in nmSel
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    nmSel = if (selected) nmSel - ip else nmSel + ip
+                                },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (selected) Icons.Filled.CheckCircle else Icons.Filled.Search,
+                                    contentDescription = null,
+                                    tint = if (selected) Color(0xFF81C784) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(ip)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = nmSel.isNotEmpty(),
+                    onClick = {
+                        vm.addNetworkTargets(campaign, nmSel.toList())
+                        nmOpen = false
+                        nmFound = emptyList()
+                        nmSel = emptySet()
+                        nmOutput = ""
+                    }
+                ) { Text("${nmSel.size} als Ziele übernehmen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { nmOpen = false }) { Text("Abbrechen") }
+            }
+        )
+    }
+
+    // Passive Internet-Suche: crt.sh-Zertifikatstransparenz + DNS-Auflösung
+    if (iOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!iBusy) iOpen = false },
+            title = { Text("Internet-Suche (crt.sh)") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Passive Recon über das Certificate-Transparency-Log: findet öffentlich " +
+                            "dokumentierte Hostnamen der Domain und löst sie zu IPs auf.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = iDomain,
+                            onValueChange = { iDomain = it },
+                            label = { Text("Domain (z. B. example.com)") },
+                            modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        Button(
+                            enabled = !iBusy && iDomain.contains("."),
+                            onClick = {
+                                iBusy = true; iMsg = ""; iHosts = emptyList(); iSel = emptySet()
+                                scope.launch {
+                                    try {
+                                        iHosts = TargetDiscovery.crtshHosts(iDomain) { iMsg = it }
+                                        iMsg = if (iHosts.isEmpty()) "Keine auflösbaren Hosts gefunden."
+                                        else "${iHosts.size} Host(s) – antippen zum Auswählen."
+                                    } catch (e: Exception) {
+                                        iMsg = e.message ?: e.javaClass.simpleName
+                                    }
+                                    iBusy = false
+                                }
+                            }
+                        ) {
+                            if (iBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("Suchen")
+                        }
+                    }
+                    if (iMsg.isNotBlank()) {
+                        Text(iMsg, style = MaterialTheme.typography.bodySmall)
+                    }
+                    iHosts.forEach { h ->
+                        val selected = h.hostname in iSel
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                iSel = if (selected) iSel - h.hostname else iSel + h.hostname
+                            },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (selected) Icons.Filled.CheckCircle else Icons.Filled.Search,
+                                contentDescription = null,
+                                tint = if (selected) Color(0xFF81C784) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(h.hostname, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    h.ip,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = iSel.isNotEmpty(),
+                    onClick = {
+                        val byName = iHosts.associate { it.hostname to it.ip }
+                        vm.addNetworkTargets(campaign, iSel.mapNotNull { byName[it] })
+                        iOpen = false
+                        iHosts = emptyList()
+                        iSel = emptySet()
+                    }
+                ) { Text("${iSel.size} als Ziele übernehmen") }
+            },
+            dismissButton = {
+                TextButton(enabled = !iBusy, onClick = { iOpen = false }) { Text("Abbrechen") }
+            }
+        )
     }
 }
 
