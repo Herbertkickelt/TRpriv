@@ -17,6 +17,8 @@ object Routes {
     const val FLEET = "fleet"
     const val SQLI = "sqli"
     const val EXPLOITDB = "exploitdb"
+    const val TLS = "tls"
+    const val WEBPROBE = "webprobe"
 }
 
 @Composable
@@ -60,7 +62,9 @@ fun AppNav(vm: AppViewModel) {
                 onNetwork = { nav.navigate(Routes.NETWORK) },
                 onSqli = { nav.navigate(Routes.SQLI) },
                 onExploits = { nav.navigate(Routes.EXPLOITDB) },
-                onFleet = { nav.navigate(Routes.FLEET) }
+                onFleet = { nav.navigate(Routes.FLEET) },
+                onTls = { nav.navigate(Routes.TLS) },
+                onWebProbe = { nav.navigate(Routes.WEBPROBE) }
             )
         }
         composable(Routes.WIFI) { WifiScreen(vm, onBack = { nav.popBackStack() }) }
@@ -68,5 +72,7 @@ fun AppNav(vm: AppViewModel) {
         composable(Routes.SQLI) { SqlIScreen(vm, onBack = { nav.popBackStack() }) }
         composable(Routes.EXPLOITDB) { ExploitDbScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.FLEET) { FleetScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.TLS) { TlsScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.WEBPROBE) { WebProbeScreen(vm, onBack = { nav.popBackStack() }) }
     }
 }

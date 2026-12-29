@@ -1,6 +1,7 @@
 package de.trpriv.app.core.report
 
 import de.trpriv.app.data.Campaign
+import de.trpriv.app.data.FindingStatus
 import de.trpriv.app.data.Severity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,6 +35,10 @@ object ReportGenerator {
         Severity.entries.forEach { s ->
             appendLine("- **${s.name}: ${bySev[s]?.size ?: 0}**")
         }
+        val fixed = campaign.findings.count {
+            it.status == FindingStatus.FIXED.name || it.status == FindingStatus.VERIFIED.name
+        }
+        appendLine("- **Fix-Rate: $fixed / ${campaign.findings.size}** (behoben oder verifiziert)")
         appendLine()
 
         appendLine("## Scope (Ziele)")
@@ -66,8 +71,17 @@ object ReportGenerator {
             appendLine("_Keine Feststellungen._")
         } else {
             campaign.findings.sortedBy { it.severity.ordinal }.forEachIndexed { i, f ->
-                appendLine("### F${i + 1} [${f.severity.name}] ${f.title}")
+                val statusMarker = when (f.status) {
+                    FindingStatus.FIXED.name -> " [BEHOBEN]"
+                    FindingStatus.VERIFIED.name -> " [VERIFIZIERT]"
+                    else -> ""
+                }
+                val cvssNote = if (f.cvss > 0.0) " (CVSS ${"%.1f".format(f.cvss)})" else ""
+                appendLine("### F${i + 1} [${f.severity.name}]$statusMarker ${f.title}$cvssNote")
                 appendLine("- Ziel: `${f.target}`")
+                if (f.cvssVector.isNotBlank()) {
+                    appendLine("- CVSS-Vektor: `${f.cvssVector}`")
+                }
                 appendLine("- Beschreibung: ${f.description}")
                 appendLine("- Evidence: `${f.evidence}`")
                 appendLine("- Empfehlung: ${f.recommendation}")

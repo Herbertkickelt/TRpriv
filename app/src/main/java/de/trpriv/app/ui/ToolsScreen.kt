@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Warning
@@ -58,7 +59,9 @@ fun ToolsScreen(
     onNetwork: () -> Unit,
     onSqli: () -> Unit,
     onExploits: () -> Unit,
-    onFleet: () -> Unit
+    onFleet: () -> Unit,
+    onTls: () -> Unit,
+    onWebProbe: () -> Unit
 ) {
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
 
@@ -95,7 +98,9 @@ fun ToolsScreen(
             ToolCard(Icons.Filled.Home, "Netzwerk-Scan", "LAN-Discovery: Hosts, MACs, offene Ports im Subnetz", onNetwork)
             ToolCard(Icons.Filled.Search, "nmap-Integration", "Befehl pro Ziel erzeugen, Output importieren (Termux)") { nmapOpen = true }
             ToolCard(Icons.Filled.Warning, "SQL-Injection-Test", "Heuristischer Detektor: fehler-/booles-/zeitbasiert", onSqli)
-            ToolCard(Icons.Filled.List, "Exploit-Datenbank", "Lokale CVE-DB mit Banner-Matching (24 Einträge)", onExploits)
+            ToolCard(Icons.Filled.Lock, "TLS-Audit", "Protokolle, Cipher, Zertifikat (Ablauf/Self-Signed/Hostname), HSTS", onTls)
+            ToolCard(Icons.Filled.Search, "Web-Sonden", "robots.txt + Wortliste: .git, .env, Backups, Admin-Flächen, Actuator", onWebProbe)
+            ToolCard(Icons.Filled.List, "Exploit-Datenbank", "Lokale CVE-DB mit Banner-Matching, per URL importierbar", onExploits)
             ToolCard(Icons.Filled.Send, "Bot-Fleet", "Agenten auf autorisierten Hosts steuern, Scans verteilen", onFleet)
         }
     }

@@ -12,6 +12,7 @@ import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
 import de.trpriv.app.data.CampaignStore
 import de.trpriv.app.data.Finding
+import de.trpriv.app.data.FindingStatus
 import de.trpriv.app.data.PortInfo
 import de.trpriv.app.data.ScanResult
 import de.trpriv.app.data.Target
@@ -102,13 +103,37 @@ class AppViewModel(application: Application) : ViewModel() {
         )
     }
 
-    /** Fügt externe Findings (WLAN-, Netzwerk-, SQLi-Tool) einem Engagement hinzu. */
+    /** Fügt externe Findings (WLAN-, Netzwerk-, SQLi-, TLS-, Sonden-Tool) einem Engagement hinzu. */
     fun addFindings(campaign: Campaign, newFindings: List<Finding>) {
         if (newFindings.isEmpty()) return
         viewModelScope.launch {
             val existing = campaign.findings.map { it.target to it.title }.toSet()
             val fresh = newFindings.filter { !existing.contains(it.target to it.title) }
             store.save(campaign.copy(findings = campaign.findings + fresh))
+        }
+    }
+
+    /** Aktualisiert ein einzelnes Finding (Status, CVSS, …). */
+    fun updateFinding(campaign: Campaign, findingId: String, update: (Finding) -> Finding) {
+        viewModelScope.launch {
+            store.save(
+                campaign.copy(
+                    findings = campaign.findings.map { if (it.id == findingId) update(it) else it }
+                )
+            )
+        }
+    }
+
+    /** Finding-Lifecycle: OFFEN → BEHOBEN → VERIFIZIERT → OFFEN. */
+    fun cycleFindingStatus(campaign: Campaign, findingId: String) {
+        updateFinding(campaign, findingId) { f ->
+            val next = when (f.status) {
+                FindingStatus.FIXED.name -> FindingStatus.VERIFIED
+                FindingStatus.VERIFIED.name -> FindingStatus.OPEN
+                else -> FindingStatus.FIXED
+            }
+            f.status = next.name
+            f
         }
     }
 

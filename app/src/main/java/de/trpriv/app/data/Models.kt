@@ -8,6 +8,8 @@ enum class Severity { CRITICAL, HIGH, MEDIUM, LOW, INFO }
 
 enum class CampaignStatus { DRAFT, ACTIVE, REPORTED }
 
+enum class FindingStatus { OPEN, FIXED, VERIFIED }
+
 /**
  * Freigabe-Dokumentation eines Engagements (Rules of Engagement).
  * Der Authorization-Lock prüft [isActive], bevor aktive Maßnahmen erlaubt werden.
@@ -82,7 +84,10 @@ data class Finding(
     var description: String = "",
     var evidence: String = "",
     var recommendation: String = "",
-    val createdAt: Long = 0
+    val createdAt: Long = 0,
+    var status: String = FindingStatus.OPEN.name,
+    var cvss: Double = 0.0,
+    var cvssVector: String = ""
 )
 
 @Serializable

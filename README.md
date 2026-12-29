@@ -27,13 +27,23 @@
 | **WLAN-Scan** | Umgebungsscan: Netze, Verschlüsselung (WEP/offen/TKIP → Findings), Kanal, Signal |
 | **Netzwerk-Scan** | LAN-Discovery: ARP-Cache + Subnet-Portprobe, Hosts mit MAC/Ports, ADB/Telnet/SMB-Befunde |
 
+### Phase 3 – Quick Wins (v0.3.0)
+
+| Modul | Funktion |
+|---|---|
+| **TlsAuditor** | Protokollversionen (TLS 1.0–1.3), Cipher (NULL/RC4/3DES/Export/anon), Zertifikat (Ablauf, Self-Signed, Hostname-Mismatch, schwache Signatur, kurzer RSA-Schlüssel), HSTS |
+| **Web-Sonden** | GET-only: robots.txt-Analyse + 43 Pfade Wortliste (.git, .env, Backups, Admin-Flächen, Actuator …) mit Soft-404-Erkennung, Directory-Listing-Check |
+| **Finding-Lifecycle** | OFFEN → BEHOBEN → VERIFIZIERT pro Finding (antippbarer Status-Chip) |
+| **CVSS 3.1** | vollständiger Base-Score-Rechner mit Vector-String pro Finding; Severity-Ableitung aus Score |
+| **Exploit-DB-Import** | Einträge per URL nachladen (validiert, per ID mit Bestand verschmolzen, in filesDir persistiert) |
+
 ## Bedienung (Kurzfassung)
 
 1. Engagement anlegen (`+`) – Name, Auftraggeber, Ziele (Host + Ports), **Autorisierung** (Freigabe-Name, Referenz, Gültigkeitszeitraum)
 2. Im Detail-Screen **Recon starten** – live Log, offene Ports, HTTP-Fingerprint, automatisch abgeleitete Feststellungen + passende Exploits (DB-Match)
-3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, Exploit-DB, Bot-Fleet; Findings jeweils in ein Engagement speichern
+3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, Exploit-DB, Bot-Fleet; Findings jeweils in ein Engagement speichern
 4. **Bot-Fleet**: Agent-Server starten → Agent-Script auf autorisierten Host kopieren → Tasks zuweisen → Ergebnisse ins Engagement übernehmen
-5. **Report erzeugen** – Markdown-Report ansehen & teilen (Status → „Berichtet“)
+5. **Report erzeugen** – Markdown-Report mit Fix-Rate, CVSS-Angaben und Lifecycle-Status; ansehen & teilen (Status → „Berichtet“)
 
 ## Build
 
@@ -61,6 +71,9 @@ app/src/main/java/de/trpriv/app/
 │   ├── recon/               # PortScanner, BannerGrab, HttpFingerprinter, ReconEngine, FindingAnalyzer
 │   ├── nmap/                # NmapCommandBuilder, NmapOutputParser
 │   ├── sqli/SqlInjectionTester.kt
+│   ├── tls/TlsAuditor.kt
+│   ├── web/DirectoryProbe.kt
+│   ├── report/Cvss31.kt
 │   ├── exploits/ExploitDb.kt + assets/exploits.json
 │   ├── fleet/               # FleetController (HTTP-Agent-Server), AgentScriptGenerator
 │   ├── wifi/WifiScanner.kt

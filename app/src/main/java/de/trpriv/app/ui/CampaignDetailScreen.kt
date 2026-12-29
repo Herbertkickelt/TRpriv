@@ -1,5 +1,6 @@
 package de.trpriv.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,9 +49,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
 import de.trpriv.app.core.exploits.ExploitDb
 import de.trpriv.app.core.exploits.ExploitMatch
+import de.trpriv.app.core.report.Cvss31
 import de.trpriv.app.data.Finding
+import de.trpriv.app.data.FindingStatus
 import de.trpriv.app.data.Severity
 import de.trpriv.app.data.Target
+import de.trpriv.app.ui.components.CvssDialog
 import de.trpriv.app.ui.components.NmapDialog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -256,7 +260,20 @@ fun CampaignDetailScreen(
                 items(
                     campaign.findings.sortedBy { it.severity.ordinal },
                     key = { it.id }
-                ) { f -> FindingsCard(f) }
+                ) { f ->
+                    FindingsCard(
+                        f,
+                        onCycleStatus = { vm.cycleFindingStatus(campaign, f.id) },
+                        onCvssSet = { score, vector ->
+                            vm.updateFinding(campaign, f.id) {
+                                it.cvss = score
+                                it.cvssVector = vector
+                                it.severity = Cvss31.severityOf(score)
+                                it
+                            }
+                        }
+                    )
+                }
             }
 
             if (exploitMatches.isNotEmpty()) {
@@ -341,7 +358,23 @@ private fun ExploitCard(m: ExploitMatch) {
 }
 
 @Composable
-private fun FindingsCard(f: Finding) {
+private fun FindingsCard(
+    f: Finding,
+    onCycleStatus: () -> Unit,
+    onCvssSet: (Double, String) -> Unit
+) {
+    var cvssOpen by remember { mutableStateOf(false) }
+    val statusColor = when (f.status) {
+        FindingStatus.FIXED.name -> MaterialTheme.colorScheme.secondary
+        FindingStatus.VERIFIED.name -> Color(0xFF81C784)
+        else -> MaterialTheme.colorScheme.error
+    }
+    val statusLabel = when (f.status) {
+        FindingStatus.FIXED.name -> "BEHOBEN"
+        FindingStatus.VERIFIED.name -> "VERIFIZIERT"
+        else -> "OFFEN"
+    }
+
     Card(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(12.dp),
@@ -366,6 +399,34 @@ private fun FindingsCard(f: Finding) {
                     modifier = Modifier.weight(1f)
                 )
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    color = statusColor.copy(alpha = 0.25f),
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.clickable { onCycleStatus() }
+                ) {
+                    Text(
+                        statusLabel,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor
+                    )
+                }
+                if (f.cvss > 0.0) {
+                    Text(
+                        "CVSS ${"%.1f".format(f.cvss)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { cvssOpen = true }) {
+                    Text("CVSS", style = MaterialTheme.typography.labelMedium)
+                }
+            }
             Text(
                 f.target,
                 style = MaterialTheme.typography.bodySmall,
@@ -387,6 +448,17 @@ private fun FindingsCard(f: Finding) {
                 Text("→ ${f.recommendation}", style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+
+    if (cvssOpen) {
+        CvssDialog(
+            initial = Cvss31.parse(f.cvssVector) ?: Cvss31.Metrics(),
+            onDismiss = { cvssOpen = false },
+            onSave = { _, score, vector ->
+                onCvssSet(score, vector)
+                cvssOpen = false
+            }
+        )
     }
 }
 
