@@ -50,6 +50,9 @@
 | **Selbsttest-Server** | absichtlich verwundbarer HTTP-Server auf 127.0.0.1 (SQLi-, XSS- und XSS-encoded-Sonden, CORS-/Cookie-Routen, CMS-Fingerprint-Routen, Banner-Matching) – verifiziert die Web-Detektoren (SQLi, XSS, CMS-Fingerprint, Pfad-/Vuln-Sonden) am eigenen Gerät; CORS-/Cookie-Audit per Unit-Test |
 | **Bluetooth Pen-Test** | klassische Discovery + BLE-Scan: Name, MAC, RSSI, Geräteklassifizierung, Service-UUIDs |
 | **BT-Exploit-DB** | Bluetooth-Exploit-Muster (BlueBorne, BlueFrag, KNOB, BIAS …) gegen die Signatur gefundener Geräte |
+| **BT-Geräte-Aktionsmenü** | gefundene Geräte antippbar → Aktions-Sheet mit Exploit-DB-Treffern (einzeln/alle als Findings speichern), Schwachstellen-Detail (decodierte Geräteklasse Major/Minor, Service-UUID-Namen, Empfangsstärke) sowie MAC kopieren und Gerätedaten teilen |
+| **BT-Overtake-Probe (Auto-Overtake)** | reine Autorisierungs-Prüfung: testet pro Classic-Dienst (SPP, OBEX Push/FTP, HSP, HFP, A2DP) bzw. BLE-GATT, ob Verbindungen **ohne Pairing** angenommen werden – nur Erreichbarkeit + Evidence, KEINE Datenübertragung; offener Dienst → HIGH-Finding, offener GATT → MEDIUM-Finding, abgelehnt/Timeout nur Log |
+| **BT-Zielgeräte-Liste** | Geräte mit Alias/Notiz persistiert (filesDir/bt_devices.json, Merge nach MAC – Scan-Daten aktualisieren, Nutzerdaten bleiben); gespeicherte Geräte erneut gegen die Exploit-DB prüfen, bearbeiten, löschen, Liste als Text exportieren/teilen |
 | **NFC** | Tags erfassen (UID, Tech-Liste, NDEF-Text) und datenseitig imitieren (HCE, Emulations-Store) |
 | **XSS-Reflexionstest** | GET-only: eindeutiger harmloser Marker pro Parameter (nie ausführbarer Payload); Kontext-Analyse der Reflektion (JS → CRITICAL, Attribut → HIGH, Text → MEDIUM); HTML-Encoding wird erkannt und nicht als Finding gewertet |
 | **CORS- & Cookie-Audit** | GET mit Proben-Origin: Wildcard/Origin-Reflexion/`null` als ACAO (mit `Credentials: true` eine Stufe härter, max. CRITICAL) plus Set-Cookie-Flags (HttpOnly/Secure/SameSite) aus derselben Antwort, Cookie-Wert anonymisiert |
@@ -75,6 +78,11 @@ cd ~/projects/TRpriv
 export ANDROID_HOME=$HOME/android-sdk   # falls Gradle das SDK nicht findet
 ./gradlew assembleDebug --console=plain
 # APK: app/build/outputs/apk/debug/app-debug.apk
+
+# Release-APK mit R8-Minify/Resource-Shrink (signiert mit dem Debug-Keystore –
+# für lokale Tests; Produktions-Signierung separat konfigurieren):
+./gradlew assembleRelease --console=plain
+# APK: app/build/outputs/apk/release/app-release.apk
 ```
 
 **CI (GitHub Actions):** bei jedem Push auf `main` – Debug- und Release-APK als Artifacts (`.github/workflows/build.yml`).
@@ -87,6 +95,8 @@ app/src/main/java/de/trpriv/app/
 ├── AppViewModel.kt          # Zustand: Kampagnen, Scan-Session, Fleet, Merges, Authorization-Prüfung
 ├── data/                    # Modelle (kotlinx.serialization) + JSON-Store
 │   ├── Models.kt            # Campaign, Authorization, Target, ScanResult, Finding
+│   ├── NfcTagStore.kt       # Datei-basierte Persistenz erfasster NFC-Tags
+│   ├── BtDeviceStore.kt     # Zielgeräte-Liste des BT-Pen-Tests (filesDir/bt_devices.json)
 │   └── CampaignStore.kt     # Datei-basierte Persistenz (filesDir/campaigns.json)
 ├── core/
 │   ├── recon/               # PortScanner, BannerGrab, HttpFingerprinter, ReconEngine, FindingAnalyzer
@@ -98,7 +108,7 @@ app/src/main/java/de/trpriv/app/
 │   ├── discovery/TargetDiscovery.kt
 │   ├── automation/          # AuditPipeline (Auto-Audit), RescanWorker (periodische Rescans)
 │   ├── selftest/LocalTestServer.kt
-│   ├── bt/                  # BluetoothScanSession, BtExploitDb
+│   ├── bt/                  # BluetoothScanSession, BtExploitDb, BtServiceProbe (Overtake-Autorisierungstest)
 │   ├── nfc/                 # NfcReader, NfcHceService, NfcEmulationStore
 │   ├── report/Cvss31.kt
 │   ├── exploits/ExploitDb.kt + assets/exploits.json

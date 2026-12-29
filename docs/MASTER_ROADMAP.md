@@ -14,10 +14,10 @@ Status: ✅ done · 🔶 partial · 🆕 neu.
 
 | # | Feature | Status | Aufwand | Warum (Konkurrenz-Bezug) |
 |---|---|---|---|---|
-| 0.1 | **Authorization-Lock reaktivieren** | 🆕 | gering | Alleinstellungsmerkmal #1 ist currently abgeschaltet (ENABLED=false). Fehlschlag bei externer Nutzung = Reputations-/Rechtsrisiko |
+| 0.1 | **Authorization-Lock reaktivieren** | ✅ | gering | Alleinstellungsmerkmal #1 ist currently abgeschaltet (ENABLED=false). Fehlschlag bei externer Nutzung = Reputations-/Rechtsrisiko |
 | 0.2 | **Onboarding/Tutorial** (erste Kampagne in 3 Minuten) | 🆕 | gering | Fing/NetX-Apps gewinnen Nutzer durch Einstiegsfreundlichkeit |
-| 0.3 | **Release-Build mit R8/Minify** | 🆕 | gering | APK-Größe (aktuell 10 MB debug ohne Shrink) – Store-Fitness |
-| 0.4 | **Daten-Backup/Restore** (Kampagnen-Export/Import) | 🆕 | gering | Gerätewechsel ohne Datenverlust; PTaaS-Report-Portabilität |
+| 0.3 | **Release-Build mit R8/Minify** | ✅ | gering | APK-Größe (aktuell 10 MB debug ohne Shrink) – Store-Fitness |
+| 0.4 | **Daten-Backup/Restore** (Kampagnen-Export/Import) | ✅ | gering | Gerätewechsel ohne Datenverlust; PTaaS-Report-Portabilität |
 
 ## PHASE 1 — Web-Testing-Tiefe (Burp-Gap, wichtigste Lücke)
 
