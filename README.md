@@ -4,6 +4,8 @@
 
 **CI:** Jeder Push auf `main` kompiliert automatisch (GitHub Actions) – Debug- und Release-APK liegen als Artifacts bereit.
 
+**Dokumentation:** [Konkurrenzanalyse (Top 10)](docs/COMPETITOR_ANALYSIS.md) · [Master-Roadmap](docs/MASTER_ROADMAP.md)
+
 ## Module
 
 ### Phase 1 – Basis (v0.1.0)
