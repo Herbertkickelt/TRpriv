@@ -27,8 +27,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 + Resource-Shrinking für Store-fitness (Phase 0.3 der Roadmap).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             isCrunchPngs = false
+            // HINWEIS: Release wird mit dem Debug-Keystore signiert – ausreichend für lokale
+            // Test-APKs/CI-Artifacts, aber für einen Play-Store-/Produktions-Release MUSS
+            // noch eine eigene Release-Signierung (eigener Keystore + Passwörter, idealerweise
+            // aus Umgebungsvariablen/CI-Secrets) konfiguriert werden.
             signingConfig = signingConfigs.getByName("debugConfig")
         }
         debug {

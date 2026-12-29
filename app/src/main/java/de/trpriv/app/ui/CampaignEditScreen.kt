@@ -227,7 +227,7 @@ fun CampaignEditScreen(
                 val devAuth = draft.authorization.isDevTest()
                 Text(
                     when {
-                        devAuth -> "DEV-TEST-Freigabe aktiv – nur Debug-Build, keine echte Freigabe."
+                        devAuth -> "DEV-TEST-Freigabe aktiv (Dev/Selbsttest) – keine echte Freigabe."
                         authOk -> "Freigabe aktiv – aktive Scans erlaubt."
                         else -> "Keine aktive Freigabe – aktive Scans blockiert."
                     },

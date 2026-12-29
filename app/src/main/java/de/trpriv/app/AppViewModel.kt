@@ -43,7 +43,8 @@ import java.util.concurrent.TimeUnit
  */
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val store = CampaignStore(application)
+    /** Persistenz-Kampagnen-Store; öffentlich, damit die Liste (Backup-Export/Import) direkt nutzen kann. */
+    val store = CampaignStore(application)
     val campaigns: StateFlow<List<Campaign>> = store.campaigns
 
     /** Erfasste NFC-Tags (Nfc-Screen) – Laden beim Start. */
@@ -71,6 +72,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Selbsttest: startet den lokalen Testserver, legt/aktualisiert die Kampagne
      * «Localhost-Selbsttest» (Ziel 127.0.0.1:<port>) an und startet das Auto-Audit.
+     * Die Kampagne erhält die markierte DEV-TEST-Freigabe ([Authorization.devTest]):
+     * Ziel ist das eigene Gerät, somit ist die Freigabe gerechtfertigt – und der
+     * aktive Authorization-Lock blockiert den Selbsttest nicht.
      * [onReady] liefert die Kampagnen-ID für die Navigation.
      */
     fun runSelftest(onReady: (String) -> Unit) {
@@ -84,6 +88,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             id = id,
             name = "Localhost-Selbsttest",
             client = "Eigenes Gerät",
+            authorization = Authorization.devTest(),
             targets = listOf(
                 Target(id = "selftest-target", host = "127.0.0.1", ports = "$port")
             ),

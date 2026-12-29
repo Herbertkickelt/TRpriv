@@ -12,13 +12,13 @@ enum class FindingStatus { OPEN, FIXED, VERIFIED }
 
 /**
  * Master-Schalter des Authorization-Locks.
- * `false` = Lock deaktiviert: Scans laufen ohne Freigabe, die komplette Autorisierungs-UI
- * und die Report-Abschnitte sind ausgeblendet (Entwicklungsphase). Das Datenmodell
- * ([Authorization]) bleibt erhalten, Bestandsdaten werden weiter mitgespeichert.
- * Zum Reaktivieren auf `true` setzen – Prüfung, UI und Report kommen automatisch zurück.
+ * `true` = Lock aktiv (Release-Zustand): aktive Scans laufen nur mit dokumentierter,
+ * zeitlich gültiger Freigabe, die Autorisierungs-UI (Editor, Detail-Banner, Listen-Schloss)
+ * und die Report-Abschnitte werden angezeigt. `false` wäre reiner Dev-Komfort –
+ * das Datenmodell ([Authorization]) bliebe dabei trotzdem vollständig erhalten.
  */
 object AuthorizationLock {
-    const val ENABLED = false
+    const val ENABLED = true
 }
 
 /**
@@ -55,17 +55,19 @@ data class Authorization(
 
         /**
          * Schnell gesetzte Freigabe für Entwicklung/Test, 30 Tage gültig ab [today].
-         * Wird nur in Debug-Builds gesetzt (AppViewModel.setDevAuthorization) und ist über
-         * [DEV_REF] eindeutig als Test-Freigabe erkennbar – niemals mit einer echten Freigabe verwechselbar.
+         * Wird von AppViewModel.setDevAuthorization (nur Debug-Builds) sowie vom localhost-
+         * Selbsttest (runSelftest – auch in Release-Builds, Ziel ausschließlich 127.0.0.1/
+         * eigenes Gerät) gesetzt und ist über [DEV_REF] eindeutig als Test-Freigabe
+         * erkennbar – niemals mit einer echten Freigabe verwechselbar.
          */
         fun devTest(today: LocalDate = LocalDate.now()): Authorization = Authorization(
-            authorizedBy = "Entwickler (Debug-Build)",
+            authorizedBy = "Entwickler (DEV-TEST)",
             authorizationRef = DEV_REF,
             validFrom = today.toString(),
             validUntil = today.plusDays(30).toString(),
             rulesOfEngagement = listOf(
                 "DEV-TEST-Freigabe – nur für Entwicklung/Test mit eigenen oder Test-Hosts.",
-                "Nicht für produktive Engagements; in Release-Builds nicht setzbar."
+                "Nicht für produktive Engagements; nur für 127.0.0.1 bzw. eigene Test-Geräte."
             )
         )
     }

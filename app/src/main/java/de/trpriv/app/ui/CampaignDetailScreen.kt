@@ -171,7 +171,7 @@ fun CampaignDetailScreen(
                         Column {
                             Text(
                                 when {
-                                    devAuth -> "DEV-TEST-Freigabe (nur Debug-Build)"
+                                    devAuth -> "DEV-TEST-Freigabe (Dev/Selbsttest)"
                                     authOk -> "Autorisierung aktiv"
                                     else -> "Authorization-Lock: blockiert"
                                 },

@@ -1,5 +1,7 @@
 package de.trpriv.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,20 +21,27 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +53,7 @@ import de.trpriv.app.AppViewModel
 import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,11 +78,60 @@ fun CampaignListScreen(
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Backup/Restore: SAF-Dialoge + Status-Meldung als Snackbar.
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val message = runCatching { "Backup exportiert: ${vm.store.exportBackup(uri)} Kampagnen." }
+                .getOrElse { "Export fehlgeschlagen: ${it.message ?: it.javaClass.simpleName}" }
+            snackbar.showSnackbar(message)
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val message = runCatching { vm.store.importBackup(uri).toString() }
+                .getOrElse { "Import fehlgeschlagen: ${it.message ?: it.javaClass.simpleName}" }
+            snackbar.showSnackbar(message)
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("TRpriv · Red-Team-Plattform") },
                 actions = {
+                    var menuOpen by rememberSaveable { mutableStateOf(false) }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "Menü")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Backup exportieren") },
+                            onClick = {
+                                menuOpen = false
+                                exportLauncher.launch(
+                                    "trpriv-backup-" +
+                                        SimpleDateFormat("yyyyMMdd", Locale.GERMANY).format(Date()) + ".json"
+                                )
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Backup importieren") },
+                            onClick = {
+                                menuOpen = false
+                                importLauncher.launch(
+                                    // manche Dateimanager melden .json als octet-stream/text/plain
+                                    arrayOf("application/json", "application/octet-stream", "text/plain")
+                                )
+                            }
+                        )
+                    }
                     IconButton(onClick = onTools) {
                         Icon(Icons.Filled.Build, contentDescription = "Tools")
                     }
