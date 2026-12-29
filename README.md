@@ -45,20 +45,21 @@
 | **Periodische Rescans** | WorkManager-Periodik pro Engagement (`autoRescanHours`) – läuft die volle Audit-Pipeline im Hintergrund und persistiert neue Findings |
 | **Vuln-Sonden** | aktive, rein lesende Prüfungen auf offenen Ports: prüft live, ob bekannte, häufig ausgenutzte Lücken tatsächlich erreichbar sind (keine Exploit-Payloads, kein Datenabfluss) |
 | **Ziel-Findung ohne IP** | nmap Host-Discovery (Befehl für Termux + `-sn`-Output-Parsing) plus passive crt.sh-Zertifikatstransparenz: Hostnamen einer Domain sammeln und zu IPs auflösen |
-| **Selbsttest-Server** | absichtlich verwundbarer HTTP-Server auf 127.0.0.1 (SQLi-, XSS- und XSS-encoded-Sonden, CORS-/Cookie-Routen, Banner-Matching) – verifiziert die Web-Detektoren (SQLi, XSS, Pfad-/Vuln-Sonden) am eigenen Gerät; CORS-/Cookie-Audit per Unit-Test |
+| **Selbsttest-Server** | absichtlich verwundbarer HTTP-Server auf 127.0.0.1 (SQLi-, XSS- und XSS-encoded-Sonden, CORS-/Cookie-Routen, CMS-Fingerprint-Routen, Banner-Matching) – verifiziert die Web-Detektoren (SQLi, XSS, CMS-Fingerprint, Pfad-/Vuln-Sonden) am eigenen Gerät; CORS-/Cookie-Audit per Unit-Test |
 | **Bluetooth Pen-Test** | klassische Discovery + BLE-Scan: Name, MAC, RSSI, Geräteklassifizierung, Service-UUIDs |
 | **BT-Exploit-DB** | Bluetooth-Exploit-Muster (BlueBorne, BlueFrag, KNOB, BIAS …) gegen die Signatur gefundener Geräte |
 | **NFC** | Tags erfassen (UID, Tech-Liste, NDEF-Text) und datenseitig imitieren (HCE, Emulations-Store) |
 | **XSS-Reflexionstest** | GET-only: eindeutiger harmloser Marker pro Parameter (nie ausführbarer Payload); Kontext-Analyse der Reflektion (JS → CRITICAL, Attribut → HIGH, Text → MEDIUM); HTML-Encoding wird erkannt und nicht als Finding gewertet |
 | **CORS- & Cookie-Audit** | GET mit Proben-Origin: Wildcard/Origin-Reflexion/`null` als ACAO (mit `Credentials: true` eine Stufe härter, max. CRITICAL) plus Set-Cookie-Flags (HttpOnly/Secure/SameSite) aus derselben Antwort, Cookie-Wert anonymisiert |
+| **CMS-/Tech-Fingerprint** | GET-only: Meta-Generator, X-Powered-By, Session-Cookie-Signaturen + Versionssonden (readme.html, manifest.xml, CHANGELOG.txt) – Versionsextraktion mit Exploit-DB-Matching |
 
 ## Bedienung (Kurzfassung)
 
 1. Engagement anlegen (`+`) – Name, Auftraggeber, Ziele (Host + Ports), **Autorisierung** (Freigabe-Name, Referenz, Gültigkeitszeitraum)
 2. Im Detail-Screen **Recon starten** – live Log, offene Ports, HTTP-Fingerprint, automatisch abgeleitete Feststellungen + passende Exploits (DB-Match)
-3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, **Web-Härte-Check** (XSS-Reflexion, CORS, Cookie-Flags), Exploit-DB, Bot-Fleet, Bluetooth, NFC; Findings jeweils in ein Engagement speichern
+3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, **Web-Härte-Check** (XSS-Reflexion, CORS, Cookie-Flags, Tech-/CMS-Fingerprint), Exploit-DB, Bot-Fleet, Bluetooth, NFC; Findings jeweils in ein Engagement speichern
 4. **Bot-Fleet**: Agent-Server starten → Agent-Script auf autorisierten Hosts kopieren → Tasks zuweisen → Ergebnisse ins Engagement übernehmen
-5. **Selbsttest & Automation** – «Selbsttest» startet den verwundbaren Localhost-Server und auditiert ihn komplett (verifiziert die Web-Detektoren SQLi, XSS, Pfad-/Vuln-Sonden am eigenen Gerät); pro Engagement periodische Rescans aktivierbar
+5. **Selbsttest & Automation** – «Selbsttest» startet den verwundbaren Localhost-Server und auditiert ihn komplett (verifiziert die Web-Detektoren SQLi, XSS, CMS-Fingerprint, Pfad-/Vuln-Sonden am eigenen Gerät); pro Engagement periodische Rescans aktivierbar
 6. **Report erzeugen** – Markdown-Report mit Fix-Rate, CVSS-Angaben und Lifecycle-Status; ansehen & teilen (Status → „Berichtet“)
 
 ## Build
@@ -88,7 +89,7 @@ app/src/main/java/de/trpriv/app/
 │   ├── nmap/                # NmapCommandBuilder, NmapOutputParser
 │   ├── sqli/SqlInjectionTester.kt
 │   ├── tls/TlsAuditor.kt
-│   ├── web/                 # DirectoryProbe, XssReflectionTester, CorsAuditor
+│   ├── web/                 # DirectoryProbe, XssReflectionTester, CorsAuditor, CmsFingerprinter
 │   ├── vuln/VulnProbe.kt
 │   ├── discovery/TargetDiscovery.kt
 │   ├── automation/          # AuditPipeline (Auto-Audit), RescanWorker (periodische Rescans)

@@ -12,7 +12,7 @@ import java.net.URLDecoder
  * Absichtlich verwundbarer HTTP-Testserver für 127.0.0.1 (Selbsttest).
  * Dient ausschließlich dazu, die eigenen Detektoren (Recon, Vuln-Sonden,
  * Web-Sonden, SQLi-Heuristik, XSS-Reflexion, CORS-/Cookie-Audit,
- * Exploit-Matching) am eigenen Gerät zu verifizieren.
+ * CMS-/Tech-Fingerprint, Exploit-Matching) am eigenen Gerät zu verifizieren.
  * Bindet sich bewusst nur an localhost – keine externe Erreichbarkeit.
  */
 object LocalTestServer {
@@ -111,8 +111,17 @@ object LocalTestServer {
             }
             path == "/" || path.isEmpty() ->
                 Response(200, "text/html",
-                    "<html><head><title>TRpriv Selbsttest</title></head><body>" +
-                        "<h1>TRpriv Local Test Target</h1><p>?id=1 SQLi, ?q=x XSS, ?e=x XSS (encoded)</p></body></html>")
+                    "<html><head><title>TRpriv Selbsttest</title>" +
+                        "<meta name=\"generator\" content=\"WordPress 5.3.2\"></head><body>" +
+                        "<h1>TRpriv Local Test Target</h1>" +
+                        "<p>?id=1 SQLi, ?q=x XSS, ?e=x XSS (encoded)</p>" +
+                        "<p>CMS-Fingerprint: WordPress 5.3.2 (Meta-Generator), PHP/7.1.33 " +
+                        "(X-Powered-By), PHPSESSID-Cookie · Versionssonden: readme.html, " +
+                        "administrator/manifest.xml, CHANGELOG.txt</p></body></html>",
+                    listOf(
+                        "X-Powered-By: PHP/7.1.33",
+                        "Set-Cookie: PHPSESSID=abc123; Path=/"
+                    ))
             // CORS/Cookie-Sonde: reflektiert die Proben-Origin und setzt ein Cookie ohne Härtungs-Flags
             path == "/api/data" ->
                 Response(200, "application/json",
@@ -149,6 +158,23 @@ object LocalTestServer {
                     "<html><head><title>Werkzeug Debugger</title></head><body>Werkzeug Console selftest</body></html>")
             path == "/backup.zip" || path == "/wp-login.php" ->
                 Response(200, "text/plain", "selftest")
+            // CMS-Fingerprint-Sonde: WordPress-Versionszeile in readme.html
+            path == "/readme.html" ->
+                Response(200, "text/html",
+                    "<html><head><title>WordPress</title></head><body>" +
+                        "<h1>WordPress</h1><p>Version 5.3.2</p>" +
+                        "<p>Selbsttest-Platzhalter-Readme</p></body></html>")
+            // CMS-Fingerprint-Sonde: Joomla-Manifest mit <version>-Tag
+            path == "/administrator/manifest.xml" ->
+                Response(200, "application/xml",
+                    "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
+                        "<extension type=\"component\" method=\"upgrade\">" +
+                        "<name>com_cpanel</name><version>4.2.9</version>" +
+                        "<description>Selbsttest</description></extension>")
+            // CMS-Fingerprint-Sonde: Drupal-Versionszeile im Changelog
+            path == "/CHANGELOG.txt" ->
+                Response(200, "text/plain",
+                    "Drupal 9.4.1, 2022-08-03\n- Selbsttest: Drupal-Changelog-Platzhalter\n")
             // Soft-404-Nicht-Treffer (unterschiedliche Länge, ohne 404-Marker)
             else -> Response(404, "text/plain", "no such path on the selftest target ($path)")
         }

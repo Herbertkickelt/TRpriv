@@ -5,6 +5,7 @@ import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.core.recon.ReconEngine
 import de.trpriv.app.core.sqli.SqlInjectionTester
 import de.trpriv.app.core.vuln.VulnProbe
+import de.trpriv.app.core.web.CmsFingerprinter
 import de.trpriv.app.core.web.CorsAuditor
 import de.trpriv.app.core.web.DirectoryProbe
 import de.trpriv.app.core.web.XssReflectionTester
@@ -19,7 +20,8 @@ import java.util.UUID
 /**
  * Zentrale Audit-Pipeline: Recon → aktive Vuln-Sonden → TLS-Audit → Web-Sonden →
  * SQLi-/XSS-Prüfung (URLs mit GET-Parametern, plus Auto-Kandidaten ?id=1/?q=1 auf
- * Web-Roots) → CORS-/Cookie-Audit → Finding-Merge + Persistenz.
+ * Web-Roots) → CORS-/Cookie-Audit → CMS-/Tech-Fingerprint → Finding-Merge +
+ * Persistenz.
  * Wird vom manuellen Scan, dem Auto-Audit (AppViewModel) und dem periodischen
  * Rescan-Worker (RescanWorker) gleichermaßen genutzt.
  */
@@ -86,13 +88,14 @@ object AuditPipeline {
         return candidates.filter { (it.target to it.title) !in seen }
     }
 
-    /** TLS-Audit + Web-Sonden + SQLi/XSS + CORS/Cookie für ein Scan-Ergebnis (Auto-Audit-Erweiterung). */
+    /** TLS-Audit + Web-Sonden + CMS-/Tech-Fingerprint + SQLi/XSS + CORS/Cookie für ein Scan-Ergebnis (Auto-Audit-Erweiterung). */
     private object TlsAndWeb {
         suspend fun audit(result: ScanResult, onLog: suspend (String) -> Unit): List<Finding> {
             val out = mutableListOf<Finding>()
             val sqli = SqlInjectionTester()
             val xss = XssReflectionTester()
             val cors = CorsAuditor()
+            val cms = CmsFingerprinter()
 
             val https = result.ports.filter { it.port == 443 || it.port == 8443 }
             for (p in https) {
@@ -103,6 +106,9 @@ object AuditPipeline {
             for (h in result.http) {
                 onLog("Web-Sonden ${h.url} …")
                 out += DirectoryProbe.probe(h.url) { onLog(it) }
+
+                onLog("CMS-/Tech-Fingerprint ${h.url} …")
+                out += cms.toFindings(cms.fingerprint(h.url, emptyMap()) { onLog(it) })
 
                 onLog("CORS-/Cookie-Audit ${h.url} …")
                 out += cors.toFindings(cors.audit(h.url, emptyMap()) { onLog(it) })
