@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
@@ -60,14 +61,22 @@ fun CampaignListScreen(
     vm: AppViewModel,
     onNew: () -> Unit,
     onOpen: (String) -> Unit,
-    onEdit: (String) -> Unit
+    onEdit: (String) -> Unit,
+    onTools: () -> Unit
 ) {
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("TRpriv · Red-Team-Plattform") })
+            TopAppBar(
+                title = { Text("TRpriv · Red-Team-Plattform") },
+                actions = {
+                    IconButton(onClick = onTools) {
+                        Icon(Icons.Filled.Build, contentDescription = "Tools")
+                    }
+                }
+            )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onNew) {

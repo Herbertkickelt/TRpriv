@@ -11,6 +11,12 @@ object Routes {
     const val EDIT = "edit/{id}"
     const val DETAIL = "detail/{id}"
     const val REPORT = "report/{id}"
+    const val TOOLS = "tools"
+    const val WIFI = "wifi"
+    const val NETWORK = "network"
+    const val FLEET = "fleet"
+    const val SQLI = "sqli"
+    const val EXPLOITDB = "exploitdb"
 }
 
 @Composable
@@ -22,7 +28,8 @@ fun AppNav(vm: AppViewModel) {
                 vm,
                 onNew = { nav.navigate("edit/new") },
                 onOpen = { nav.navigate("detail/$it") },
-                onEdit = { nav.navigate("edit/$it") }
+                onEdit = { nav.navigate("edit/$it") },
+                onTools = { nav.navigate(Routes.TOOLS) }
             )
         }
         composable(Routes.EDIT) { entry ->
@@ -45,5 +52,21 @@ fun AppNav(vm: AppViewModel) {
             val id = entry.arguments?.getString("id") ?: ""
             ReportScreen(vm, id, onBack = { nav.popBackStack() })
         }
+        composable(Routes.TOOLS) {
+            ToolsScreen(
+                vm,
+                onBack = { nav.popBackStack() },
+                onWifi = { nav.navigate(Routes.WIFI) },
+                onNetwork = { nav.navigate(Routes.NETWORK) },
+                onSqli = { nav.navigate(Routes.SQLI) },
+                onExploits = { nav.navigate(Routes.EXPLOITDB) },
+                onFleet = { nav.navigate(Routes.FLEET) }
+            )
+        }
+        composable(Routes.WIFI) { WifiScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.NETWORK) { NetworkScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.SQLI) { SqlIScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.EXPLOITDB) { ExploitDbScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.FLEET) { FleetScreen(vm, onBack = { nav.popBackStack() }) }
     }
 }

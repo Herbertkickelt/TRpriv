@@ -31,18 +31,27 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
+import de.trpriv.app.core.exploits.ExploitDb
+import de.trpriv.app.core.exploits.ExploitMatch
 import de.trpriv.app.data.Finding
 import de.trpriv.app.data.Severity
+import de.trpriv.app.data.Target
+import de.trpriv.app.ui.components.NmapDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,6 +78,11 @@ fun CampaignDetailScreen(
 
     val authOk = campaign.authorization.isActive()
     val campaignScan = if (scan.campaignId == campaign.id) scan else null
+    var showNmapFor by remember { mutableStateOf<Target?>(null) }
+    val context = LocalContext.current
+    val exploitMatches = remember(campaign.results) {
+        ExploitDb.matchCampaign(context.applicationContext, campaign)
+    }
 
     Scaffold(
         topBar = {
@@ -181,6 +195,9 @@ fun CampaignDetailScreen(
                                     )
                                 }
                             }
+                            TextButton(onClick = { showNmapFor = t }) {
+                                Text("nmap")
+                            }
                         }
                     }
                 }
@@ -242,6 +259,18 @@ fun CampaignDetailScreen(
                 ) { f -> FindingsCard(f) }
             }
 
+            if (exploitMatches.isNotEmpty()) {
+                item {
+                    Text(
+                        "Passende Exploits (Datenbank)",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                items(exploitMatches, key = { it.entry.id + it.target }) { m ->
+                    ExploitCard(m)
+                }
+            }
+
             item {
                 OutlinedButton(
                     onClick = onReport,
@@ -252,6 +281,61 @@ fun CampaignDetailScreen(
                     Text("Report erzeugen")
                 }
             }
+        }
+    }
+
+    showNmapFor?.let { t ->
+        NmapDialog(
+            target = t,
+            campaign = campaign,
+            vm = vm,
+            onDismiss = { showNmapFor = null }
+        )
+    }
+}
+
+@Composable
+private fun ExploitCard(m: ExploitMatch) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = severityColor(m.entry.severity),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        m.entry.severity.name,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF101014)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    m.entry.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (m.entry.cve.isNotBlank()) {
+                Text(
+                    m.entry.cve,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
+            if (m.entry.summary.isNotBlank()) {
+                Text(m.entry.summary, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                "Ziel: ${m.target} · Fund: ${m.evidence}",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

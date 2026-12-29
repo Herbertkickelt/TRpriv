@@ -3,11 +3,18 @@ package de.trpriv.app
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.trpriv.app.core.fleet.AgentReport
+import de.trpriv.app.core.fleet.FleetController
 import de.trpriv.app.core.recon.FindingAnalyzer
+import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.core.recon.ReconEngine
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
 import de.trpriv.app.data.CampaignStore
+import de.trpriv.app.data.Finding
+import de.trpriv.app.data.PortInfo
+import de.trpriv.app.data.ScanResult
+import de.trpriv.app.data.Target
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +29,9 @@ class AppViewModel(application: Application) : ViewModel() {
     val campaigns: StateFlow<List<Campaign>> = store.campaigns
 
     private val engine = ReconEngine()
+
+    /** Bot-Fleet: Agent-Server (HTTP), Task-Queue, Agent-Verwaltung. */
+    val fleet = FleetController()
 
     data class ScanState(
         val campaignId: String? = null,
@@ -48,6 +58,67 @@ class AppViewModel(application: Application) : ViewModel() {
 
     fun delete(id: String) {
         viewModelScope.launch { store.delete(id) }
+    }
+
+    /** Übernimmt ein extern erzeugtes ScanResult (nmap-Import, Fleet-Agent) ins Engagement. */
+    fun mergeScanResult(campaign: Campaign, result: ScanResult, logLines: List<String> = emptyList()) {
+        viewModelScope.launch {
+            val results = campaign.results.filter { it.targetId != result.targetId } + result
+            val existing = campaign.findings.map { it.target to it.title }.toSet()
+            val fresh = FindingAnalyzer.analyze(result)
+                .filter { !existing.contains(it.target to it.title) }
+            store.save(
+                campaign.copy(
+                    results = results,
+                    findings = campaign.findings + fresh,
+                    status = CampaignStatus.ACTIVE.name
+                )
+            )
+            appendLog(campaign.id, logLines)
+        }
+    }
+
+    /** Übernimmt ein Agent-Ergebnis als Scan ins Engagement (Ziel ggf. neu anlegen). */
+    fun mergeAgentReport(campaign: Campaign, report: AgentReport) {
+        val target = campaign.targets.firstOrNull { it.host == report.host }
+            ?: Target(
+                id = UUID.randomUUID().toString(),
+                host = report.host,
+                ports = report.openPorts.joinToString()
+            )
+        val result = ScanResult(
+            targetId = target.id,
+            host = report.host,
+            timestamp = report.timestamp,
+            ports = report.openPorts.map { PortInfo(port = it, service = PortScanner.service(it)) },
+            http = emptyList(),
+            durationMs = 0
+        )
+        val campaignWithTarget = if (campaign.targets.any { it.host == report.host }) campaign
+        else campaign.copy(targets = campaign.targets + target)
+        mergeScanResult(
+            campaignWithTarget, result,
+            listOf("Fleet-Agent: ${report.host} → ${report.openPorts.joinToString()}")
+        )
+    }
+
+    /** Fügt externe Findings (WLAN-, Netzwerk-, SQLi-Tool) einem Engagement hinzu. */
+    fun addFindings(campaign: Campaign, newFindings: List<Finding>) {
+        if (newFindings.isEmpty()) return
+        viewModelScope.launch {
+            val existing = campaign.findings.map { it.target to it.title }.toSet()
+            val fresh = newFindings.filter { !existing.contains(it.target to it.title) }
+            store.save(campaign.copy(findings = campaign.findings + fresh))
+        }
+    }
+
+    fun appendLog(campaignId: String?, lines: List<String>) {
+        if (lines.isEmpty()) return
+        _scanState.update { s ->
+            if (s.campaignId == campaignId && !s.running) {
+                s.copy(log = (s.log + lines).takeLast(300))
+            } else s
+        }
     }
 
     /** Startet die Recon für alle Ziele – nur mit gültiger Freigabe (Authorization-Lock). */
