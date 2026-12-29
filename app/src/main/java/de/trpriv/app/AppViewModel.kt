@@ -3,12 +3,16 @@ package de.trpriv.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import de.trpriv.app.core.automation.AuditPipeline
+import de.trpriv.app.core.automation.RescanWorker
 import de.trpriv.app.core.fleet.AgentReport
 import de.trpriv.app.core.fleet.FleetController
 import de.trpriv.app.core.recon.FindingAnalyzer
 import de.trpriv.app.core.recon.PortScanner
-import de.trpriv.app.core.recon.ReconEngine
-import de.trpriv.app.core.vuln.VulnProbe
 import de.trpriv.app.data.Authorization
 import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * Zentrale Zustandsverwaltung: Kampagnen, Scan-Session, Authorization-Lock.
@@ -36,8 +41,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = CampaignStore(application)
     val campaigns: StateFlow<List<Campaign>> = store.campaigns
-
-    private val engine = ReconEngine()
 
     /** Bot-Fleet: Agent-Server (HTTP), Task-Queue, Agent-Verwaltung. */
     val fleet = FleetController()
@@ -170,8 +173,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Startet die Recon für alle Ziele – mit aktivem [AuthorizationLock] nur mit gültiger Freigabe. */
-    fun startScan(campaign: Campaign) {
+    /**
+     * Startet den Scan-Modus der Audit-Pipeline (Recon + Vuln-Sonden) für alle Ziele –
+     * mit aktivem [AuthorizationLock] nur mit gültiger Freigabe.
+     */
+    fun startScan(campaign: Campaign) = launchPipeline(campaign, full = false)
+
+    /**
+     * Auto-Audit: volle Pipeline – Recon, Vuln-Sonden, TLS-Audit, Web-Sonden, SQLi-Prüfung.
+     * Ein Tastendruck, alles andere läuft automatisch und wird inkrementell persistiert.
+     */
+    fun startFullAudit(campaign: Campaign) = launchPipeline(campaign, full = true)
+
+    private fun launchPipeline(campaign: Campaign, full: Boolean) {
         if (_scanState.value.running) return
 
         val validTargets = campaign.targets.filter { it.host.isNotBlank() }
@@ -193,45 +207,52 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _scanState.value = ScanState(
             campaign.id, true,
             listOf(
-                if (AuthorizationLock.ENABLED) "Autorisierung geprüft: Freigabe ${campaign.authorization.authorizationRef}"
-                else "Authorization-Lock deaktiviert – Scan ohne Freigabe-Prüfung."
+                when {
+                    AuthorizationLock.ENABLED -> "Autorisierung geprüft: Freigabe ${campaign.authorization.authorizationRef}"
+                    full -> "Auto-Audit gestartet (Recon → Sonden → TLS → Web → SQLi)."
+                    else -> "Authorization-Lock deaktiviert – Scan ohne Freigabe-Prüfung."
+                }
             )
         )
         log("Ziele: ${validTargets.joinToString { it.host }}")
 
         viewModelScope.launch {
-            var results = campaign.results.associateBy { it.targetId }
-            var findings = campaign.findings.toList()
             try {
-                for (target in validTargets) {
-                    log("=== ${target.host} (Ports: ${target.ports}) ===")
-                    val result = engine.scanTarget(target) { p -> log("${p.host}: ${p.message}") }
-                    results = results + (result.targetId to result)
-
-                    val existing = findings.map { it.target to it.title }.toSet()
-                    val fresh = (FindingAnalyzer.analyze(result) +
-                        VulnProbe.probe(result.host, result.ports.map { it.port }) {
-                            log("${result.host}: $it")
-                        })
-                        .filter { !existing.contains(it.target to it.title) }
-                    if (fresh.isNotEmpty()) {
-                        findings = findings + fresh
-                        log("${fresh.size} neue Feststellung(en) für ${result.host}")
-                    }
-                    store.save(
-                        campaign.copy(
-                            results = results.values.toList(),
-                            findings = findings,
-                            status = CampaignStatus.ACTIVE.name
-                        )
-                    )
-                }
-                log("Scan abgeschlossen.")
+                AuditPipeline.run(campaign, store, full) { log(it) }
+                log(if (full) "Auto-Audit abgeschlossen." else "Scan abgeschlossen.")
             } catch (e: Exception) {
                 log("Fehler: ${e.message ?: e.javaClass.simpleName}")
             } finally {
                 _scanState.update { it.copy(running = false) }
             }
+        }
+    }
+
+    /**
+     * Periodischen Rescan setzen (WorkManager). Stunden = 0 schaltet die Periodik ab.
+     * Die Einstellung wird in der Kampagne persistiert; WorkManager stellt die Periodik
+     * nach Gerätestart selbstständig wieder her.
+     */
+    fun setAutoRescan(campaign: Campaign, hours: Int) {
+        val wm = WorkManager.getInstance(getApplication<Application>())
+        val name = RescanWorker.rescanWorkName(campaign.id)
+        if (hours <= 0) {
+            wm.cancelUniqueWork(name)
+        } else {
+            val request = PeriodicWorkRequestBuilder<RescanWorker>(hours.toLong(), TimeUnit.HOURS)
+                .setInputData(workDataOf(RescanWorker.KEY_CAMPAIGN_ID to campaign.id))
+                .build()
+            wm.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.REPLACE, request)
+        }
+        viewModelScope.launch {
+            store.save(campaign.copy(autoRescanHours = hours))
+            appendLog(
+                campaign.id,
+                listOf(
+                    if (hours > 0) "Automatisierung: Rescan alle $hours h geplant."
+                    else "Automatisierung: periodischer Rescan deaktiviert."
+                )
+            )
         }
     }
 

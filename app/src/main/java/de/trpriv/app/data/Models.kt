@@ -135,5 +135,7 @@ data class Campaign(
     var results: List<ScanResult> = emptyList(),
     var findings: List<Finding> = emptyList(),
     val createdAt: Long = 0,
-    var status: String = CampaignStatus.DRAFT.name
+    var status: String = CampaignStatus.DRAFT.name,
+    /** Periodischer Rescan: 0 = aus, sonst Stunden (siehe RescanWorker). */
+    var autoRescanHours: Int = 0
 )

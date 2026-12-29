@@ -21,9 +21,11 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -229,10 +231,10 @@ fun CampaignDetailScreen(
                 }
             }
 
-            // Scan-Steuerung
+            // Scan-Steuerung + Automatisierung
             item {
                 Button(
-                    onClick = { vm.startScan(campaign) },
+                    onClick = { vm.startFullAudit(campaign) },
                     enabled = campaignScan?.running != true,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -241,12 +243,45 @@ fun CampaignDetailScreen(
                             Modifier.size(16.dp), strokeWidth = 2.dp
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Scan läuft …")
+                        Text("Audit läuft …")
                     } else {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Recon starten")
+                        Text("Auto-Audit (Recon → Sonden → TLS → Web → SQLi)")
                     }
+                }
+                OutlinedButton(
+                    onClick = { vm.startScan(campaign) },
+                    enabled = campaignScan?.running != true,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Nur Recon + Vuln-Sonden") }
+
+                HorizontalDivider()
+                Text("Automatisierung", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Periodischer Rescan: volle Audit-Pipeline im Hintergrund (WorkManager, " +
+                        "überlebt Neustarts). Ergebnis landet automatisch in diesem Engagement.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Aus", 6 to "6 h", 24 to "24 h", 168 to "7 d").forEach { (h, label) ->
+                        val selected = campaign.autoRescanHours == h
+                        OutlinedButton(
+                            onClick = { vm.setAutoRescan(campaign, h) },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        ) { Text(if (selected) "● $label" else label) }
+                    }
+                }
+                if (campaign.autoRescanHours > 0) {
+                    Text(
+                        "Aktiv: Rescan alle ${campaign.autoRescanHours} h (auch nach Neustart).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
                 }
             }
 
