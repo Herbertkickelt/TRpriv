@@ -106,6 +106,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { store.delete(id) }
     }
 
+    /** Fügt gefundene Netzwerk-Hosts als Ziele hinzu (ohne Duplikate, Ports leer = Top-Ports). */
+    fun addNetworkTargets(campaign: Campaign, ips: List<String>) {
+        val existing = campaign.targets.map { it.host }.toSet()
+        val fresh = ips.filter { it.isNotBlank() && it !in existing }
+            .map { Target(id = UUID.randomUUID().toString(), host = it) }
+        if (fresh.isEmpty()) return
+        viewModelScope.launch { store.save(campaign.copy(targets = campaign.targets + fresh)) }
+    }
+
     /**
      * Dev-Komfort: setzt die markierte DEV-TEST-Freigabe ([Authorization.devTest]), damit Scans
      * während der Entwicklung nicht jedes Mal von Hand befüllt werden müssen. In Release-Builds

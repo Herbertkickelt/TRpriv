@@ -1,6 +1,9 @@
 package de.trpriv.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +22,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,9 +43,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +60,8 @@ import de.trpriv.app.AppViewModel
 import de.trpriv.app.BuildConfig
 import de.trpriv.app.core.exploits.ExploitDb
 import de.trpriv.app.core.exploits.ExploitMatch
+import de.trpriv.app.core.net.HostEntry
+import de.trpriv.app.core.net.NetworkScanner
 import de.trpriv.app.core.report.Cvss31
 import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Finding
@@ -87,6 +97,12 @@ fun CampaignDetailScreen(
     val authOk = campaign.authorization.isActive()
     val campaignScan = if (scan.campaignId == campaign.id) scan else null
     var showNmapFor by remember { mutableStateOf<Target?>(null) }
+    var netScanOpen by remember { mutableStateOf(false) }
+    var netScanning by remember { mutableStateOf(false) }
+    var netFound by remember { mutableStateOf<List<HostEntry>>(emptyList()) }
+    var netSelected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var netMsg by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val exploitMatches = remember(campaign.results) {
         ExploitDb.matchCampaign(context.applicationContext, campaign)
@@ -163,13 +179,34 @@ fun CampaignDetailScreen(
 
             item { Text("Ziele & Recon", style = MaterialTheme.typography.titleMedium) }
 
-            if (campaign.targets.isEmpty()) {
+            if (campaign.targets.none { it.host.isNotBlank() }) {
                 item {
-                    Text(
-                        "Keine Ziele definiert (über Bearbeiten hinzufügen).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Kein Ziel mit Host definiert.",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                "Gerät-Netzwerkscan durchführen, um erreichbare IPs im lokalen " +
+                                    "Netz zu finden? Gefundene Hosts können direkt als Ziele übernommen " +
+                                    "werden (ohne Portangabe werden die wichtigsten Ports geprüft).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { netScanOpen = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Filled.Search, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Netzwerk-Scan & IP-Auswahl")
+                            }
+                        }
+                    }
                 }
             } else {
                 items(campaign.targets, key = { it.id }) { t ->
@@ -191,7 +228,7 @@ fun CampaignDetailScreen(
                                 )
                             }
                             Text(
-                                "Ports: ${t.ports}",
+                                "Ports: ${t.ports.ifBlank { "(leer → Top-Ports)" }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -365,6 +402,96 @@ fun CampaignDetailScreen(
             vm = vm,
             onDismiss = { showNmapFor = null }
         )
+    }
+
+    // Netzwerk-Scan zur IP-Auswahl (wenn kein Ziel-Host definiert ist)
+    if (netScanOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!netScanning) netScanOpen = false },
+            title = { Text("Gerät-Netzwerkscan") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (netScanning) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Suche Hosts … (${netFound.size} gefunden)")
+                        }
+                    }
+                    if (netMsg.isNotBlank()) {
+                        Text(netMsg, style = MaterialTheme.typography.bodySmall)
+                    }
+                    netFound.forEach { h ->
+                        val selected = h.ip in netSelected
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    netSelected =
+                                        if (selected) netSelected - h.ip else netSelected + h.ip
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (selected) Icons.Filled.CheckCircle else Icons.Filled.Search,
+                                contentDescription = null,
+                                tint = if (selected) Color(0xFF81C784) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(h.ip, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    buildString {
+                                        if (h.hostname.isNotBlank()) append(h.hostname + " · ")
+                                        if (h.mac.isNotBlank()) append(h.mac + " · ")
+                                        append("Ports: " + h.openPorts.joinToString(","))
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !netScanning && netSelected.isNotEmpty(),
+                    onClick = {
+                        vm.addNetworkTargets(campaign, netSelected.toList())
+                        netScanOpen = false
+                        netFound = emptyList()
+                        netSelected = emptySet()
+                    }
+                ) { Text("${netSelected.size} als Ziele übernehmen") }
+            },
+            dismissButton = {
+                TextButton(enabled = !netScanning, onClick = { netScanOpen = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+
+        // Scan starten, sobald der Dialog offen ist
+        val scanner = remember { NetworkScanner() }
+        LaunchedEffect(Unit) {
+            if (!netScanning && netFound.isEmpty() && netMsg.isBlank()) {
+                netScanning = true
+                val info = scanner.localNetwork()
+                if (info == null) {
+                    netMsg = "Kein lokales Netz gefunden (WLAN/Mobile)."
+                } else {
+                    netMsg = "Netz ${info.networkCidr} wird gescannt …"
+                    netFound = scanner.scan(info) { }
+                    netMsg = "${netFound.size} Host(s) gefunden – antippen zum Übernehmen."
+                }
+                netScanning = false
+            }
+        }
     }
 }
 

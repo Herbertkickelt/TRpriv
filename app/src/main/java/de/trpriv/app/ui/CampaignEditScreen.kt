@@ -133,7 +133,7 @@ fun CampaignEditScreen(
                         OutlinedTextField(
                             value = t.ports,
                             onValueChange = { updateTarget(index) { tgt -> tgt.ports = it } },
-                            label = { Text("Ports (z. B. 22,80,443 oder 1-1024)") },
+                            label = { Text("Ports (leer = Top-Ports; z. B. 22,80,443 oder 1-1024)") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true
                         )
                         OutlinedTextField(

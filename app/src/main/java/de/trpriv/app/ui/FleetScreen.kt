@@ -358,7 +358,7 @@ private fun TaskDialog(
 ) {
     var campaign by remember { mutableStateOf<Campaign?>(null) }
     var target by remember { mutableStateOf<Target?>(null) }
-    var ports by remember { mutableStateOf(Target.DEFAULT_PORTS) }
+    var ports by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("Task für ${agent.name}") },

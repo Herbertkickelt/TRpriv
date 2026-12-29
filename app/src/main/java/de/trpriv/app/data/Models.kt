@@ -76,12 +76,8 @@ data class Target(
     val id: String,
     var label: String = "",
     var host: String = "",
-    var ports: String = DEFAULT_PORTS
-) {
-    companion object {
-        const val DEFAULT_PORTS = "22,80,443,3389,8080"
-    }
-}
+    var ports: String = "" // leer = PortScanner.TOP_PORTS
+)
 
 @Serializable
 data class PortInfo(
