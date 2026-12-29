@@ -1,7 +1,7 @@
 package de.trpriv.app
 
 import android.app.Application
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.trpriv.app.core.fleet.AgentReport
 import de.trpriv.app.core.fleet.FleetController
@@ -23,8 +23,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** Zentrale Zustandsverwaltung: Kampagnen, Scan-Session, Authorization-Lock. */
-class AppViewModel(application: Application) : ViewModel() {
+/**
+ * Zentrale Zustandsverwaltung: Kampagnen, Scan-Session, Authorization-Lock.
+ * Erbt von [AndroidViewModel], damit die Standard-Factory den (Application)-Konstruktor
+ * verwendet – mit plain [androidx.lifecycle.ViewModel] fällt sie auf den No-Arg-Konstruktor
+ * zurück und die App stürzt beim Start ab (NoSuchMethodException).
+ */
+class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = CampaignStore(application)
     val campaigns: StateFlow<List<Campaign>> = store.campaigns
