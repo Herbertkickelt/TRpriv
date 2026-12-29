@@ -1,0 +1,315 @@
+package de.trpriv.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.trpriv.app.AppViewModel
+import de.trpriv.app.data.Finding
+import de.trpriv.app.data.Severity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val df = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CampaignDetailScreen(
+    vm: AppViewModel,
+    id: String,
+    onEdit: () -> Unit,
+    onReport: () -> Unit
+) {
+    val campaigns by vm.campaigns.collectAsStateWithLifecycle()
+    val scan by vm.scanState.collectAsStateWithLifecycle()
+    val campaign = campaigns.firstOrNull { it.id == id }
+    if (campaign == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Engagement nicht gefunden.")
+        }
+        return
+    }
+
+    val authOk = campaign.authorization.isActive()
+    val campaignScan = if (scan.campaignId == campaign.id) scan else null
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(campaign.name.ifBlank { "Engagement" }) },
+                actions = {
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Filled.Create, contentDescription = "Bearbeiten")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Authorization-Banner
+            item {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (authOk) Color(0xFF13291A) else Color(0xFF33130F)
+                    )
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (authOk) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = if (authOk) Color(0xFF81C784) else Color(0xFFFFB300)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                if (authOk) "Autorisierung aktiv" else "Authorization-Lock: blockiert",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                if (authOk) {
+                                    "Freigabe ${campaign.authorization.authorizationRef} · " +
+                                        campaign.authorization.authorizedBy
+                                } else "Keine gültige Freigabe – aktive Scans blockiert.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+
+            item { Text("Ziele & Recon", style = MaterialTheme.typography.titleMedium) }
+
+            if (campaign.targets.isEmpty()) {
+                item {
+                    Text(
+                        "Keine Ziele definiert (über Bearbeiten hinzufügen).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                items(campaign.targets, key = { it.id }) { t ->
+                    val result = campaign.results.firstOrNull { it.targetId == t.id }
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                t.host.ifBlank { "—" },
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            if (t.label.isNotBlank()) {
+                                Text(
+                                    t.label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                "Ports: ${t.ports}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (result == null) {
+                                Text(
+                                    "Noch nicht gescannt",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(
+                                    "Scan ${df.format(Date(result.timestamp))} · " +
+                                        "${result.ports.size} offene Ports · ${result.durationMs / 1000}s",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                result.ports.forEach { p ->
+                                    Text(
+                                        "  :${p.port}  ${p.service}" +
+                                            if (p.banner.isNotBlank()) "  «${p.banner.take(60)}»" else "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                result.http.forEach { h ->
+                                    Text(
+                                        "  HTTP ${h.status} ${h.url} ${h.server}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Scan-Steuerung
+            item {
+                Button(
+                    onClick = { vm.startScan(campaign) },
+                    enabled = campaignScan?.running != true,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (campaignScan?.running == true) {
+                        CircularProgressIndicator(
+                            Modifier.size(16.dp), strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Scan läuft …")
+                    } else {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Recon starten")
+                    }
+                }
+            }
+
+            // Live-Log
+            if (campaignScan != null && campaignScan.log.isNotEmpty()) {
+                item { Text("Scan-Log", style = MaterialTheme.typography.titleMedium) }
+                items(campaignScan.log.takeLast(200)) { line ->
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+
+            // Findings
+            item {
+                Text(
+                    "Feststellungen (${campaign.findings.size})",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            if (campaign.findings.isEmpty()) {
+                item {
+                    Text(
+                        "Keine Feststellungen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                items(
+                    campaign.findings.sortedBy { it.severity.ordinal },
+                    key = { it.id }
+                ) { f -> FindingsCard(f) }
+            }
+
+            item {
+                OutlinedButton(
+                    onClick = onReport,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.List, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Report erzeugen")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FindingsCard(f: Finding) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = severityColor(f.severity),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        f.severity.name,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF101014)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    f.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                f.target,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (f.description.isNotBlank()) {
+                Text(f.description, style = MaterialTheme.typography.bodySmall)
+            }
+            if (f.evidence.isNotBlank()) {
+                Text(
+                    "Evidence: ${f.evidence}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (f.recommendation.isNotBlank()) {
+                Text("→ ${f.recommendation}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private fun severityColor(s: Severity): Color = when (s) {
+    Severity.CRITICAL -> Color(0xFFFF1744)
+    Severity.HIGH -> Color(0xFFFF5252)
+    Severity.MEDIUM -> Color(0xFFFFB300)
+    Severity.LOW -> Color(0xFF4DD0E1)
+    Severity.INFO -> Color(0xFF9E9E9E)
+}
