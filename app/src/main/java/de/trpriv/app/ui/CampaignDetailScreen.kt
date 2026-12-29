@@ -51,6 +51,7 @@ import de.trpriv.app.BuildConfig
 import de.trpriv.app.core.exploits.ExploitDb
 import de.trpriv.app.core.exploits.ExploitMatch
 import de.trpriv.app.core.report.Cvss31
+import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Finding
 import de.trpriv.app.data.FindingStatus
 import de.trpriv.app.data.Severity
@@ -106,8 +107,8 @@ fun CampaignDetailScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Authorization-Banner
-            item {
+            // Authorization-Banner (nur bei aktivem Lock)
+            if (AuthorizationLock.ENABLED) item {
                 val devAuth = campaign.authorization.isDevTest()
                 Card(
                     Modifier.fillMaxWidth(),

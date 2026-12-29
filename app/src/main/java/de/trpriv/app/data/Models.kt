@@ -11,6 +11,17 @@ enum class CampaignStatus { DRAFT, ACTIVE, REPORTED }
 enum class FindingStatus { OPEN, FIXED, VERIFIED }
 
 /**
+ * Master-Schalter des Authorization-Locks.
+ * `false` = Lock deaktiviert: Scans laufen ohne Freigabe, die komplette Autorisierungs-UI
+ * und die Report-Abschnitte sind ausgeblendet (Entwicklungsphase). Das Datenmodell
+ * ([Authorization]) bleibt erhalten, Bestandsdaten werden weiter mitgespeichert.
+ * Zum Reaktivieren auf `true` setzen – Prüfung, UI und Report kommen automatisch zurück.
+ */
+object AuthorizationLock {
+    const val ENABLED = false
+}
+
+/**
  * Freigabe-Dokumentation eines Engagements (Rules of Engagement).
  * Der Authorization-Lock prüft [isActive], bevor aktive Maßnahmen erlaubt werden.
  */

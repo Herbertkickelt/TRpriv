@@ -1,5 +1,6 @@
 package de.trpriv.app.core.report
 
+import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.FindingStatus
 import de.trpriv.app.data.Severity
@@ -18,17 +19,19 @@ object ReportGenerator {
         appendLine("Erstellt: ${df.format(Date())} · Tool: TRpriv")
         appendLine()
 
-        appendLine("## Auftraggeber & Autorisierung")
+        appendLine(if (AuthorizationLock.ENABLED) "## Auftraggeber & Autorisierung" else "## Auftraggeber")
         appendLine("- Auftraggeber: ${campaign.client.ifBlank { "—" }}")
-        appendLine("- Autorisiert durch: ${campaign.authorization.authorizedBy.ifBlank { "—" }}")
-        appendLine("- Referenz (Vertrag/Freigabe): ${campaign.authorization.authorizationRef.ifBlank { "—" }}")
-        appendLine("- Gültigkeit: ${campaign.authorization.validFrom.ifBlank { "—" }} bis ${campaign.authorization.validUntil.ifBlank { "—" }}")
-        if (campaign.authorization.isDevTest()) {
-            appendLine("- ⚠ HINWEIS: DEV-TEST-Freigabe (Debug-Build) – kein echtes Mandat, nicht für Kunden bestimmt.")
-        }
-        if (campaign.authorization.rulesOfEngagement.isNotEmpty()) {
-            appendLine("- Rules of Engagement:")
-            campaign.authorization.rulesOfEngagement.forEach { appendLine("  - $it") }
+        if (AuthorizationLock.ENABLED) {
+            appendLine("- Autorisiert durch: ${campaign.authorization.authorizedBy.ifBlank { "—" }}")
+            appendLine("- Referenz (Vertrag/Freigabe): ${campaign.authorization.authorizationRef.ifBlank { "—" }}")
+            appendLine("- Gültigkeit: ${campaign.authorization.validFrom.ifBlank { "—" }} bis ${campaign.authorization.validUntil.ifBlank { "—" }}")
+            if (campaign.authorization.isDevTest()) {
+                appendLine("- ⚠ HINWEIS: DEV-TEST-Freigabe (Debug-Build) – kein echtes Mandat, nicht für Kunden bestimmt.")
+            }
+            if (campaign.authorization.rulesOfEngagement.isNotEmpty()) {
+                appendLine("- Rules of Engagement:")
+                campaign.authorization.rulesOfEngagement.forEach { appendLine("  - $it") }
+            }
         }
         appendLine()
 
@@ -93,6 +96,9 @@ object ReportGenerator {
         }
 
         appendLine("---")
-        appendLine("_TRpriv: automatisierte Red-Team-Plattform. Nur für autorisierte Engagements gemäß oben genannter Freigabe._")
+        appendLine(
+            "_TRpriv: automatisierte Red-Team-Plattform. Nur für autorisierte Engagements" +
+                (if (AuthorizationLock.ENABLED) " gemäß oben genannter Freigabe" else "") + "._"
+        )
     }
 }

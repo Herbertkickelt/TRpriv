@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
+import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.Target
 import de.trpriv.app.ui.components.CampaignPicker
@@ -90,7 +91,11 @@ fun ToolsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                "Werkzeuge für autorisierte Engagements – aktive Maßnahmen nur mit gültiger Freigabe (Authorization-Lock).",
+                if (AuthorizationLock.ENABLED) {
+                    "Werkzeuge für autorisierte Engagements – aktive Maßnahmen nur mit gültiger Freigabe (Authorization-Lock)."
+                } else {
+                    "Werkzeuge für autorisierte Engagements – nur mit Einverständnis des Eigentümers einsetzen."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

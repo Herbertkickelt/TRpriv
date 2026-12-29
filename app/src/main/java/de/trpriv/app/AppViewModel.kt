@@ -9,6 +9,7 @@ import de.trpriv.app.core.recon.FindingAnalyzer
 import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.core.recon.ReconEngine
 import de.trpriv.app.data.Authorization
+import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
 import de.trpriv.app.data.CampaignStore
@@ -168,7 +169,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Startet die Recon für alle Ziele – nur mit gültiger Freigabe (Authorization-Lock). */
+    /** Startet die Recon für alle Ziele – mit aktivem [AuthorizationLock] nur mit gültiger Freigabe. */
     fun startScan(campaign: Campaign) {
         if (_scanState.value.running) return
 
@@ -177,7 +178,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _scanState.value = ScanState(campaign.id, false, listOf("Kein Ziel mit Host definiert."))
             return
         }
-        if (!campaign.authorization.isActive()) {
+        if (AuthorizationLock.ENABLED && !campaign.authorization.isActive()) {
             _scanState.value = ScanState(
                 campaign.id, false,
                 listOf(
@@ -190,7 +191,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         _scanState.value = ScanState(
             campaign.id, true,
-            listOf("Autorisierung geprüft: Freigabe ${campaign.authorization.authorizationRef}")
+            listOf(
+                if (AuthorizationLock.ENABLED) "Autorisierung geprüft: Freigabe ${campaign.authorization.authorizationRef}"
+                else "Authorization-Lock deaktiviert – Scan ohne Freigabe-Prüfung."
+            )
         )
         log("Ziele: ${validTargets.joinToString { it.host }}")
 

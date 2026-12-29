@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
+import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
 import java.text.SimpleDateFormat
@@ -90,8 +91,10 @@ fun CampaignListScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Noch kein Engagement.\nMit + ein Red-Team-Engagement anlegen.\n\n" +
-                        "Hinweis: Aktive Scans erfordern eine dokumentierte Freigabe (Authorization-Lock).",
+                    "Noch kein Engagement.\nMit + ein Red-Team-Engagement anlegen." +
+                        if (AuthorizationLock.ENABLED) {
+                            "\n\nHinweis: Aktive Scans erfordern eine dokumentierte Freigabe (Authorization-Lock)."
+                        } else "",
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -120,7 +123,7 @@ fun CampaignListScreen(
                                     )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (!c.authorization.isActive()) {
+                                    if (AuthorizationLock.ENABLED && !c.authorization.isActive()) {
                                         Icon(
                                             Icons.Filled.Lock, contentDescription = null,
                                             modifier = Modifier.size(14.dp),

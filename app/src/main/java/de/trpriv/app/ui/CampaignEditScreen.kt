@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
 import de.trpriv.app.BuildConfig
 import de.trpriv.app.data.Authorization
+import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Target
 import java.util.UUID
 
@@ -154,93 +155,95 @@ fun CampaignEditScreen(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("+ Ziel hinzufügen") }
 
-            HorizontalDivider()
-            Text("Autorisierung (Authorization-Lock)", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Aktive Scans laufen nur mit dokumentierter, zeitlich gültiger Freigabe.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = draft.authorization.authorizedBy,
-                onValueChange = {
-                    draft = draft.copy(
-                        authorization = draft.authorization.also { a -> a.authorizedBy = it }
-                    )
-                },
-                label = { Text("Autorisiert durch (Name/Rolle)") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true
-            )
-            OutlinedTextField(
-                value = draft.authorization.authorizationRef,
-                onValueChange = {
-                    draft = draft.copy(
-                        authorization = draft.authorization.also { a -> a.authorizationRef = it }
-                    )
-                },
-                label = { Text("Referenz (Vertrag / Freigabe-Doc)") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = draft.authorization.validFrom,
-                    onValueChange = {
-                        draft = draft.copy(
-                            authorization = draft.authorization.also { a -> a.validFrom = it }
-                        )
-                    },
-                    label = { Text("Gültig ab") },
-                    modifier = Modifier.weight(1f), singleLine = true
+            if (AuthorizationLock.ENABLED) {
+                HorizontalDivider()
+                Text("Autorisierung (Authorization-Lock)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Aktive Scans laufen nur mit dokumentierter, zeitlich gültiger Freigabe.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
-                    value = draft.authorization.validUntil,
+                    value = draft.authorization.authorizedBy,
                     onValueChange = {
                         draft = draft.copy(
-                            authorization = draft.authorization.also { a -> a.validUntil = it }
+                            authorization = draft.authorization.also { a -> a.authorizedBy = it }
                         )
                     },
-                    label = { Text("Gültig bis") },
-                    modifier = Modifier.weight(1f), singleLine = true
+                    label = { Text("Autorisiert durch (Name/Rolle)") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
-            }
-            Text(
-                "Datumsformat JJJJ-MM-TT; leer = zeitlich unbegrenzt.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = draft.authorization.rulesOfEngagement.joinToString("\n"),
-                onValueChange = { text ->
-                    draft = draft.copy(
-                        authorization = draft.authorization.also {
-                            it.rulesOfEngagement = text.lines().filter { l -> l.isNotBlank() }
-                        }
+                OutlinedTextField(
+                    value = draft.authorization.authorizationRef,
+                    onValueChange = {
+                        draft = draft.copy(
+                            authorization = draft.authorization.also { a -> a.authorizationRef = it }
+                        )
+                    },
+                    label = { Text("Referenz (Vertrag / Freigabe-Doc)") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft.authorization.validFrom,
+                        onValueChange = {
+                            draft = draft.copy(
+                                authorization = draft.authorization.also { a -> a.validFrom = it }
+                            )
+                        },
+                        label = { Text("Gültig ab") },
+                        modifier = Modifier.weight(1f), singleLine = true
                     )
-                },
-                label = { Text("Rules of Engagement (eine pro Zeile)") },
-                modifier = Modifier.fillMaxWidth(), minLines = 2
-            )
+                    OutlinedTextField(
+                        value = draft.authorization.validUntil,
+                        onValueChange = {
+                            draft = draft.copy(
+                                authorization = draft.authorization.also { a -> a.validUntil = it }
+                            )
+                        },
+                        label = { Text("Gültig bis") },
+                        modifier = Modifier.weight(1f), singleLine = true
+                    )
+                }
+                Text(
+                    "Datumsformat JJJJ-MM-TT; leer = zeitlich unbegrenzt.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = draft.authorization.rulesOfEngagement.joinToString("\n"),
+                    onValueChange = { text ->
+                        draft = draft.copy(
+                            authorization = draft.authorization.also {
+                                it.rulesOfEngagement = text.lines().filter { l -> l.isNotBlank() }
+                            }
+                        )
+                    },
+                    label = { Text("Rules of Engagement (eine pro Zeile)") },
+                    modifier = Modifier.fillMaxWidth(), minLines = 2
+                )
 
-            val authOk = draft.authorization.isActive()
-            val devAuth = draft.authorization.isDevTest()
-            Text(
-                when {
-                    devAuth -> "DEV-TEST-Freigabe aktiv – nur Debug-Build, keine echte Freigabe."
-                    authOk -> "Freigabe aktiv – aktive Scans erlaubt."
-                    else -> "Keine aktive Freigabe – aktive Scans blockiert."
-                },
-                color = when {
-                    devAuth -> Color(0xFFFFB300)
-                    authOk -> Color(0xFF81C784)
-                    else -> MaterialTheme.colorScheme.error
-                },
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (BuildConfig.DEBUG) {
-                OutlinedButton(
-                    onClick = { draft = draft.copy(authorization = Authorization.devTest()) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Dev-Freigabe eintragen (nur Debug-Build)") }
+                val authOk = draft.authorization.isActive()
+                val devAuth = draft.authorization.isDevTest()
+                Text(
+                    when {
+                        devAuth -> "DEV-TEST-Freigabe aktiv – nur Debug-Build, keine echte Freigabe."
+                        authOk -> "Freigabe aktiv – aktive Scans erlaubt."
+                        else -> "Keine aktive Freigabe – aktive Scans blockiert."
+                    },
+                    color = when {
+                        devAuth -> Color(0xFFFFB300)
+                        authOk -> Color(0xFF81C784)
+                        else -> MaterialTheme.colorScheme.error
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (BuildConfig.DEBUG) {
+                    OutlinedButton(
+                        onClick = { draft = draft.copy(authorization = Authorization.devTest()) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Dev-Freigabe eintragen (nur Debug-Build)") }
+                }
             }
 
             HorizontalDivider()
