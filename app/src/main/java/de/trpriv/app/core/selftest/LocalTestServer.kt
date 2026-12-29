@@ -91,18 +91,30 @@ object LocalTestServer {
     private fun route(method: String, path: String, query: String): Response {
         // Standard-Header: „verwundbare“ alte Software → Banner-Matching (CVE-2021-41773, Heartbleed)
         return when {
-            // SQLi-Sonde: reflektiert mit MySQL-Fehlermarker, wenn der id-ParameterQuotes enthält
-            path == "/" && query.contains("id=") ->
-                if (query.contains("'") || query.contains("\"") || query.contains("SLEEP")) {
+            // SQLi-Sonde: reflektiert mit MySQL-Fehlermarker, wenn der id-Parameter Quotes enthält
+            // (auch URL-encodet als %27/%22 – der Detektor encodet seine Payloads)
+            path == "/" && query.contains("id=") -> {
+                val decodedQuery = runCatching { URLDecoder.decode(query, "UTF-8") }.getOrDefault(query)
+                if (decodedQuery.contains("'") || decodedQuery.contains("\"") ||
+                    decodedQuery.contains("SLEEP")
+                ) {
                     Response(200, "text/html",
                         "<html><body>Warning: you have an error in your sql syntax; check the manual " +
                             "near '${query.replace('&', ' ')}' at line 1</body></html>")
                 } else {
                     Response(200, "text/html", "<html><body>Item 1</body></html>")
                 }
+            }
             // XSS-Sonde: reflektiert den q-Parameter ungefiltert (Text-Kontext, MEDIUM)
             path == "/" && queryParams(query).containsKey("q") ->
                 Response(200, "text/html", "<html><body>Suche: ${queryParams(query)["q"] ?: ""}</body></html>")
+            // SQLi-Sonde (numerisch boolesbasiert): n=1 und «n=1 AND 1=1» → identische Seite,
+            // «n=1 AND 1=2» → abweichende Seite (String-Payloads landen beide im Else-Zweig)
+            path == "/" && queryParams(query).containsKey("n") -> {
+                val v = queryParams(query)["n"] ?: ""
+                val body = if (v == "1" || v.endsWith(" AND 1=1")) "Item 1" else "Item leer"
+                Response(200, "text/html", "<html><body>$body</body></html>")
+            }
             // XSS-Sonde (encoded): reflektiert den e-Parameter HTML-encoded → kein Finding
             path == "/" && queryParams(query).containsKey("e") -> {
                 val enc = (queryParams(query)["e"] ?: "")

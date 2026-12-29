@@ -21,8 +21,8 @@
 | Modul | Funktion |
 |---|---|
 | **nmap-Integration** | Befehl pro Ziel erzeugen (Copy → Termux), `-oN`-Output einlesen → strukturierte ScanResults + Findings |
-| **SqlInjectionTester** | heuristische Detektion: fehler-/booles-/zeitbasiert – Evidence statt Datenextraktion |
-| **Exploit-DB** | lokale CVE-Datenbank (24 Einträge: regreSSHion, Heartbleed, vsftpd-Backdoor, …) mit automatischem Banner-Matching |
+| **SqlInjectionTester** | heuristische Detektion: fehler-/booles-/zeitbasiert (String- und numerische Booles-Variante) mit MariaDB/PDO/Hibernate/H2-Kennung – Evidence statt Datenextraktion |
+| **Exploit-DB** | lokale CVE-Datenbank (107 Kern-Einträge bis 2025: regreSSHion, Heartbleed, vsftpd-Backdoor, Ivanti, XZ-Backdoor …) mit automatischem Banner-Matching |
 | **Bot-Fleet** | HTTP-Agent-Server in der App (token-geschützt), Python-Agent-Script für autorisierte Hosts, Task-Queue, Ergebnisse → Engagement-Merge |
 | **WLAN-Scan** | Umgebungsscan: Netze, Verschlüsselung (WEP/offen/TKIP → Findings), Kanal, Signal |
 | **Netzwerk-Scan** | LAN-Discovery: ARP-Cache + Subnet-Portprobe, Hosts mit MAC/Ports, ADB/Telnet/SMB-Befunde |
@@ -52,12 +52,14 @@
 | **XSS-Reflexionstest** | GET-only: eindeutiger harmloser Marker pro Parameter (nie ausführbarer Payload); Kontext-Analyse der Reflektion (JS → CRITICAL, Attribut → HIGH, Text → MEDIUM); HTML-Encoding wird erkannt und nicht als Finding gewertet |
 | **CORS- & Cookie-Audit** | GET mit Proben-Origin: Wildcard/Origin-Reflexion/`null` als ACAO (mit `Credentials: true` eine Stufe härter, max. CRITICAL) plus Set-Cookie-Flags (HttpOnly/Secure/SameSite) aus derselben Antwort, Cookie-Wert anonymisiert |
 | **CMS-/Tech-Fingerprint** | GET-only: Meta-Generator, X-Powered-By, Session-Cookie-Signaturen + Versionssonden (readme.html, manifest.xml, CHANGELOG.txt) – Versionsextraktion mit Exploit-DB-Matching |
+| **Exploit-DB-Aktualisierung** | statisch +7 Einträge 2024/25 (Ivanti-21887, XZ-Backdoor, CrushFTP, ScreenConnect, Consul/etcd/ClickHouse-Exposure) plus KEV-Live-Import für den aktuellen Stand
+| **KEV-Import (Zero-Day-Feed)** | CISA-Katalog aktiv ausgenutzter Schwachstellen live importieren (Ransomware-Kennzeichnung, exploitedSince-Badge, KEV-Filter) |
 
 ## Bedienung (Kurzfassung)
 
 1. Engagement anlegen (`+`) – Name, Auftraggeber, Ziele (Host + Ports), **Autorisierung** (Freigabe-Name, Referenz, Gültigkeitszeitraum)
 2. Im Detail-Screen **Recon starten** – live Log, offene Ports, HTTP-Fingerprint, automatisch abgeleitete Feststellungen + passende Exploits (DB-Match)
-3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, **Web-Härte-Check** (XSS-Reflexion, CORS, Cookie-Flags, Tech-/CMS-Fingerprint), Exploit-DB, Bot-Fleet, Bluetooth, NFC; Findings jeweils in ein Engagement speichern
+3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, **Web-Härte-Check** (XSS-Reflexion, CORS, Cookie-Flags, Tech-/CMS-Fingerprint), Exploit-DB (inkl. KEV-Import der CISA-Zero-Days), Bot-Fleet, Bluetooth, NFC; Findings jeweils in ein Engagement speichern
 4. **Bot-Fleet**: Agent-Server starten → Agent-Script auf autorisierten Hosts kopieren → Tasks zuweisen → Ergebnisse ins Engagement übernehmen
 5. **Selbsttest & Automation** – «Selbsttest» startet den verwundbaren Localhost-Server und auditiert ihn komplett (verifiziert die Web-Detektoren SQLi, XSS, CMS-Fingerprint, Pfad-/Vuln-Sonden am eigenen Gerät); pro Engagement periodische Rescans aktivierbar
 6. **Report erzeugen** – Markdown-Report mit Fix-Rate, CVSS-Angaben und Lifecycle-Status; ansehen & teilen (Status → „Berichtet“)

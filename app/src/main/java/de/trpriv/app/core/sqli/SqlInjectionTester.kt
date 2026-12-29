@@ -11,7 +11,9 @@ import java.util.UUID
 
 /**
  * Heuristischer SQL-Injection-Detektor (nur Detektion + Evidence, keine Datenextraktion):
- * fehlerbasiert, boolesbasiert, zeitbasiert. Für autorisierte Ziele.
+ * fehlerbasiert (DBMS-Kennung: MySQL, MariaDB, MSSQL, PostgreSQL inkl. psycopg2, Oracle,
+ * SQLite, Java/Hibernate, PHP/PDO, H2), boolesbasiert (String- und numerische Variante)
+ * sowie zeitbasiert. Für autorisierte Ziele.
  */
 class SqlInjectionTester {
 
@@ -25,8 +27,15 @@ class SqlInjectionTester {
     )
 
     private val errorPatterns = listOf(
+        // MariaDB VOR MySQL: die MariaDB-Meldung enthält auch «you have an error in your sql syntax»
+        "check the manual that corresponds to your mariadb" to "MariaDB",
         "you have an error in your sql syntax" to "MySQL",
         "warning.*mysql_" to "MySQL",
+        "warning.*mysqli_" to "MySQL",
+        "sqlexception|sqlgrammarexception" to "Java/Hibernate",
+        "pdoexception|uncaught.*pdo" to "PHP/PDO",
+        "psycopg2" to "PostgreSQL (psycopg2)",
+        "syntax error in sql statement" to "H2",
         "unclosed quotation mark after the character string" to "MSSQL",
         "microsoft sql native client" to "MSSQL",
         "syntax error at or near" to "PostgreSQL",
@@ -103,9 +112,10 @@ class SqlInjectionTester {
             }
             if (errorFound) continue
 
-            // 2) Boolesbasiert
+            // 2) Boolesbasiert: erst String-Variante, dann numerisch (nur wenn String nichts fand)
             val t = fetch(replaceParam(base, params, name, value + "' AND '1'='1"), extraHeaders)
             val f = fetch(replaceParam(base, params, name, value + "' AND '1'='2"), extraHeaders)
+            var boolFound = false
             if (t != null && f != null) {
                 val nb = normalize(baseline.body)
                 val nt = normalize(t.body)
@@ -120,6 +130,29 @@ class SqlInjectionTester {
                         severity = Severity.CRITICAL
                     )
                     onLog("[!] Boolesche Differenz erkannt ($name)")
+                    boolFound = true
+                }
+            }
+            // Numerische Variante (z. B. ?id=1 ohne Quotes): nur wenn die String-Variante
+            // nichts fand – verhindert doppelte Findings für denselben Parameter.
+            if (!boolFound) {
+                val tn = fetch(replaceParam(base, params, name, value + " AND 1=1"), extraHeaders)
+                val fn = fetch(replaceParam(base, params, name, value + " AND 1=2"), extraHeaders)
+                if (tn != null && fn != null) {
+                    val nb = normalize(baseline.body)
+                    val ntn = normalize(tn.body)
+                    val nfn = normalize(fn.body)
+                    if (ntn == nb && nfn != nb && nfn != ntn) {
+                        findings += SqlFinding(
+                            url = replaceParam(base, params, name, value + " AND 1=2"),
+                            param = name, technique = "Boolesbasiert (numerisch)",
+                            payload = value + " AND 1=2",
+                            evidence = "TRUE-Payload entspricht Baseline (${tn.body.length} Z), " +
+                                "FALSE weicht ab (${fn.body.length} Z)",
+                            severity = Severity.CRITICAL
+                        )
+                        onLog("[!] Numerische boolesche Differenz erkannt ($name)")
+                    }
                 }
             }
 
