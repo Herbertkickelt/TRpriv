@@ -38,7 +38,7 @@ object ReportGenerator {
 
         appendLine("## Scope (Ziele)")
         campaign.targets.forEach { t ->
-            appendLine("- \`${t.host.ifBlank { "—" }}\` (Ports: ${t.ports})${if (t.label.isNotBlank()) " — ${t.label}" else ""}")
+            appendLine("- `${t.host.ifBlank { "—" }}` (Ports: ${t.ports})${if (t.label.isNotBlank()) " — ${t.label}" else ""}")
         }
         appendLine()
 
@@ -51,7 +51,7 @@ object ReportGenerator {
             } else {
                 r.ports.forEach { p ->
                     appendLine("- Port ${p.port}/tcp **${p.state}** — ${p.service}" +
-                        if (p.banner.isNotBlank()) " — Banner: \`${p.banner.take(120)}\`" else "")
+                        if (p.banner.isNotBlank()) " — Banner: `${p.banner.take(120)}`" else "")
                 }
             }
             r.http.forEach { h ->
@@ -67,9 +67,9 @@ object ReportGenerator {
         } else {
             campaign.findings.sortedBy { it.severity.ordinal }.forEachIndexed { i, f ->
                 appendLine("### F${i + 1} [${f.severity.name}] ${f.title}")
-                appendLine("- Ziel: \`${f.target}\`")
+                appendLine("- Ziel: `${f.target}`")
                 appendLine("- Beschreibung: ${f.description}")
-                appendLine("- Evidence: \`${f.evidence}\`")
+                appendLine("- Evidence: `${f.evidence}`")
                 appendLine("- Empfehlung: ${f.recommendation}")
                 appendLine()
             }

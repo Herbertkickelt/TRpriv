@@ -1,5 +1,6 @@
 package de.trpriv.app.core.recon
 
+import de.trpriv.app.data.HttpInfo
 import de.trpriv.app.data.PortInfo
 import de.trpriv.app.data.ScanResult
 import de.trpriv.app.data.Target
@@ -21,7 +22,7 @@ class ReconEngine {
         onProgress(Progress(target.host, "Portscan auf ${ports.size} Ports gestartet …"))
 
         val open = PortScanner.scan(target.host, ports) { p ->
-            onProgress(Progress(target.host, "Port $p offen (${PortScanner.service(p))"))
+            onProgress(Progress(target.host, "Port $p offen (${PortScanner.service(p)})"))
         }
         onProgress(
             Progress(
@@ -36,12 +37,13 @@ class ReconEngine {
             PortInfo(port = port, state = "open", service = PortScanner.service(port), banner = banner)
         }
 
-        val http = portInfos
-            .filter { it.service.startsWith("http") || it.port in httpishPorts }
-            .mapNotNull { p ->
+        val http = mutableListOf<HttpInfo>()
+        for (p in portInfos) {
+            if (p.service.startsWith("http") || p.port in httpishPorts) {
                 val tls = p.service == "https" || p.service == "https-alt" || p.port == 8443
-                HttpFingerprinter.fingerprint(target.host, p.port, tls)
+                HttpFingerprinter.fingerprint(target.host, p.port, tls)?.let { http.add(it) }
             }
+        }
 
         ScanResult(
             targetId = target.id,
