@@ -8,6 +8,7 @@ import de.trpriv.app.core.fleet.FleetController
 import de.trpriv.app.core.recon.FindingAnalyzer
 import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.core.recon.ReconEngine
+import de.trpriv.app.core.vuln.VulnProbe
 import de.trpriv.app.data.Authorization
 import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
@@ -208,7 +209,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     results = results + (result.targetId to result)
 
                     val existing = findings.map { it.target to it.title }.toSet()
-                    val fresh = FindingAnalyzer.analyze(result)
+                    val fresh = (FindingAnalyzer.analyze(result) +
+                        VulnProbe.probe(result.host, result.ports.map { it.port }) {
+                            log("${result.host}: $it")
+                        })
                         .filter { !existing.contains(it.target to it.title) }
                     if (fresh.isNotEmpty()) {
                         findings = findings + fresh
