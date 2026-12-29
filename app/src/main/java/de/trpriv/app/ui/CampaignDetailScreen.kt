@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
+import de.trpriv.app.BuildConfig
 import de.trpriv.app.core.exploits.ExploitDb
 import de.trpriv.app.core.exploits.ExploitMatch
 import de.trpriv.app.core.report.Cvss31
@@ -107,31 +108,51 @@ fun CampaignDetailScreen(
         ) {
             // Authorization-Banner
             item {
+                val devAuth = campaign.authorization.isDevTest()
                 Card(
                     Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (authOk) Color(0xFF13291A) else Color(0xFF33130F)
+                        containerColor = when {
+                            devAuth -> Color(0xFF332A10)
+                            authOk -> Color(0xFF13291A)
+                            else -> Color(0xFF33130F)
+                        }
                     )
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             if (authOk) Icons.Filled.CheckCircle else Icons.Filled.Warning,
                             contentDescription = null,
-                            tint = if (authOk) Color(0xFF81C784) else Color(0xFFFFB300)
+                            tint = when {
+                                devAuth -> Color(0xFFFFB300)
+                                authOk -> Color(0xFF81C784)
+                                else -> Color(0xFFFFB300)
+                            }
                         )
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                if (authOk) "Autorisierung aktiv" else "Authorization-Lock: blockiert",
+                                when {
+                                    devAuth -> "DEV-TEST-Freigabe (nur Debug-Build)"
+                                    authOk -> "Autorisierung aktiv"
+                                    else -> "Authorization-Lock: blockiert"
+                                },
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                if (authOk) {
-                                    "Freigabe ${campaign.authorization.authorizationRef} · " +
+                                when {
+                                    devAuth -> "Keine echte Freigabe – nur für Entwicklung/Test mit eigenen Hosts."
+                                    authOk -> "Freigabe ${campaign.authorization.authorizationRef} · " +
                                         campaign.authorization.authorizedBy
-                                } else "Keine gültige Freigabe – aktive Scans blockiert.",
+                                    else -> "Keine gültige Freigabe – aktive Scans blockiert."
+                                },
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            if (!authOk && BuildConfig.DEBUG) {
+                                TextButton(onClick = { vm.setDevAuthorization(campaign) }) {
+                                    Text("Dev-Freigabe setzen (nur Debug-Build)")
+                                }
+                            }
                         }
                     }
                 }

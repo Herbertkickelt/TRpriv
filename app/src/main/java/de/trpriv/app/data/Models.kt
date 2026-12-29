@@ -34,6 +34,30 @@ data class Authorization(
         if (until != null && now.isAfter(until)) return false
         return true
     }
+
+    /** Erkennung der Entwicklungs-/Test-Freigabe (siehe [devTest]) – für eindeutige Markierung in UI und Report. */
+    fun isDevTest(): Boolean = authorizationRef == DEV_REF
+
+    companion object {
+        /** Marker-Referenz der Dev-Test-Freigabe. */
+        const val DEV_REF = "DEV-TEST"
+
+        /**
+         * Schnell gesetzte Freigabe für Entwicklung/Test, 30 Tage gültig ab [today].
+         * Wird nur in Debug-Builds gesetzt (AppViewModel.setDevAuthorization) und ist über
+         * [DEV_REF] eindeutig als Test-Freigabe erkennbar – niemals mit einer echten Freigabe verwechselbar.
+         */
+        fun devTest(today: LocalDate = LocalDate.now()): Authorization = Authorization(
+            authorizedBy = "Entwickler (Debug-Build)",
+            authorizationRef = DEV_REF,
+            validFrom = today.toString(),
+            validUntil = today.plusDays(30).toString(),
+            rulesOfEngagement = listOf(
+                "DEV-TEST-Freigabe – nur für Entwicklung/Test mit eigenen oder Test-Hosts.",
+                "Nicht für produktive Engagements; in Release-Builds nicht setzbar."
+            )
+        )
+    }
 }
 
 @Serializable

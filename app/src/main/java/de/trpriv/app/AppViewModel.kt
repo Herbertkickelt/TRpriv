@@ -8,6 +8,7 @@ import de.trpriv.app.core.fleet.FleetController
 import de.trpriv.app.core.recon.FindingAnalyzer
 import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.core.recon.ReconEngine
+import de.trpriv.app.data.Authorization
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
 import de.trpriv.app.data.CampaignStore
@@ -64,6 +65,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun delete(id: String) {
         viewModelScope.launch { store.delete(id) }
+    }
+
+    /**
+     * Dev-Komfort: setzt die markierte DEV-TEST-Freigabe ([Authorization.devTest]), damit Scans
+     * während der Entwicklung nicht jedes Mal von Hand befüllt werden müssen. In Release-Builds
+     * ein No-Op (BuildConfig.DEBUG) – der Authorization-Lock bleibt dort vollständig erhalten.
+     */
+    fun setDevAuthorization(campaign: Campaign) {
+        if (!BuildConfig.DEBUG) return
+        viewModelScope.launch {
+            store.save(campaign.copy(authorization = Authorization.devTest()))
+            appendLog(
+                campaign.id,
+                listOf("DEV-TEST-Freigabe eingesetzt (nur Debug-Build) – keine echte Freigabe.")
+            )
+        }
     }
 
     /** Übernimmt ein extern erzeugtes ScanResult (nmap-Import, Fleet-Agent) ins Engagement. */

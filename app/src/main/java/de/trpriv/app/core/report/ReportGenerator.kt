@@ -23,6 +23,9 @@ object ReportGenerator {
         appendLine("- Autorisiert durch: ${campaign.authorization.authorizedBy.ifBlank { "—" }}")
         appendLine("- Referenz (Vertrag/Freigabe): ${campaign.authorization.authorizationRef.ifBlank { "—" }}")
         appendLine("- Gültigkeit: ${campaign.authorization.validFrom.ifBlank { "—" }} bis ${campaign.authorization.validUntil.ifBlank { "—" }}")
+        if (campaign.authorization.isDevTest()) {
+            appendLine("- ⚠ HINWEIS: DEV-TEST-Freigabe (Debug-Build) – kein echtes Mandat, nicht für Kunden bestimmt.")
+        }
         if (campaign.authorization.rulesOfEngagement.isNotEmpty()) {
             appendLine("- Rules of Engagement:")
             campaign.authorization.rulesOfEngagement.forEach { appendLine("  - $it") }

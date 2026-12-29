@@ -43,6 +43,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG wird für den Dev-Test-Authorization-Lock benötigt (AppViewModel.setDevAuthorization).
+        buildConfig = true
     }
 
     testOptions {

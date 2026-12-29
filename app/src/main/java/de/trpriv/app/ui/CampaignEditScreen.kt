@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
+import de.trpriv.app.BuildConfig
+import de.trpriv.app.data.Authorization
 import de.trpriv.app.data.Target
 import java.util.UUID
 
@@ -220,12 +222,26 @@ fun CampaignEditScreen(
             )
 
             val authOk = draft.authorization.isActive()
+            val devAuth = draft.authorization.isDevTest()
             Text(
-                if (authOk) "Freigabe aktiv – aktive Scans erlaubt."
-                else "Keine aktive Freigabe – aktive Scans blockiert.",
-                color = if (authOk) Color(0xFF81C784) else MaterialTheme.colorScheme.error,
+                when {
+                    devAuth -> "DEV-TEST-Freigabe aktiv – nur Debug-Build, keine echte Freigabe."
+                    authOk -> "Freigabe aktiv – aktive Scans erlaubt."
+                    else -> "Keine aktive Freigabe – aktive Scans blockiert."
+                },
+                color = when {
+                    devAuth -> Color(0xFFFFB300)
+                    authOk -> Color(0xFF81C784)
+                    else -> MaterialTheme.colorScheme.error
+                },
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (BuildConfig.DEBUG) {
+                OutlinedButton(
+                    onClick = { draft = draft.copy(authorization = Authorization.devTest()) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Dev-Freigabe eintragen (nur Debug-Build)") }
+            }
 
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
