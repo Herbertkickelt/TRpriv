@@ -19,6 +19,8 @@ object Routes {
     const val EXPLOITDB = "exploitdb"
     const val TLS = "tls"
     const val WEBPROBE = "webprobe"
+    const val BLUETOOTH = "bluetooth"
+    const val NFC = "nfc"
 }
 
 @Composable
@@ -65,6 +67,8 @@ fun AppNav(vm: AppViewModel) {
                 onFleet = { nav.navigate(Routes.FLEET) },
                 onTls = { nav.navigate(Routes.TLS) },
                 onWebProbe = { nav.navigate(Routes.WEBPROBE) },
+                onBluetooth = { nav.navigate(Routes.BLUETOOTH) },
+                onNfc = { nav.navigate(Routes.NFC) },
                 onSelftest = {
                     vm.runSelftest { id ->
                         nav.navigate("detail/$id")
@@ -79,5 +83,7 @@ fun AppNav(vm: AppViewModel) {
         composable(Routes.FLEET) { FleetScreen(vm, onBack = { nav.popBackStack() }) }
         composable(Routes.TLS) { TlsScreen(vm, onBack = { nav.popBackStack() }) }
         composable(Routes.WEBPROBE) { WebProbeScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.BLUETOOTH) { BluetoothScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.NFC) { NfcScreen(vm, onBack = { nav.popBackStack() }) }
     }
 }

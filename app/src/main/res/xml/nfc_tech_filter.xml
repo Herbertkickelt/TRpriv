@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
+    <tech-list>
+        <android.nfc.tech.IsoDep />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.Ndef />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.NfcA />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.NfcB />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.NfcF />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.NfcV />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.MifareClassic />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.MifareUltralight />
+    </tech-list>
+    <tech-list>
+        <android.nfc.tech.NdefFormatable />
+    </tech-list>
+</resources>

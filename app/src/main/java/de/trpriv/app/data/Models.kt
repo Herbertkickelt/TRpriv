@@ -122,6 +122,15 @@ data class Finding(
 )
 
 @Serializable
+data class NfcTag(
+    val id: String,
+    val uid: String = "",
+    val techs: String = "",
+    val ndefText: String = "",
+    val timestamp: Long = 0
+)
+
+@Serializable
 data class Campaign(
     val id: String,
     var name: String = "",

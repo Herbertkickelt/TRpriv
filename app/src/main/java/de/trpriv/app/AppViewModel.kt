@@ -9,7 +9,9 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import de.trpriv.app.core.automation.AuditPipeline
 import de.trpriv.app.core.automation.RescanWorker
+import android.content.Intent
 import de.trpriv.app.core.fleet.AgentReport
+import de.trpriv.app.core.nfc.NfcReader
 import de.trpriv.app.core.fleet.FleetController
 import de.trpriv.app.core.recon.FindingAnalyzer
 import de.trpriv.app.core.selftest.LocalTestServer
@@ -21,6 +23,7 @@ import de.trpriv.app.data.CampaignStatus
 import de.trpriv.app.data.CampaignStore
 import de.trpriv.app.data.Finding
 import de.trpriv.app.data.FindingStatus
+import de.trpriv.app.data.NfcTagStore
 import de.trpriv.app.data.PortInfo
 import de.trpriv.app.data.ScanResult
 import de.trpriv.app.data.Target
@@ -42,6 +45,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = CampaignStore(application)
     val campaigns: StateFlow<List<Campaign>> = store.campaigns
+
+    /** Erfasste NFC-Tags (Nfc-Screen) – Laden beim Start. */
+    val nfcStore = NfcTagStore(application)
+
+    init {
+        viewModelScope.launch { store.load() }
+        viewModelScope.launch { nfcStore.load() }
+    }
+
+    /** NFC-Intents aus MainActivity: Tag erfassen. */
+    fun handleNfcIntent(intent: Intent?) {
+        if (!NfcReader.isTagIntent(intent)) return
+        val intent = intent ?: return
+        val tag = NfcReader.read(intent) ?: return
+        viewModelScope.launch { nfcStore.capture(tag) }
+    }
 
     /** Bot-Fleet: Agent-Server (HTTP), Task-Queue, Agent-Verwaltung. */
     val fleet = FleetController()

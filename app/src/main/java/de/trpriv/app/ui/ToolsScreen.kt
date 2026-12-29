@@ -64,6 +64,8 @@ fun ToolsScreen(
     onFleet: () -> Unit,
     onTls: () -> Unit,
     onWebProbe: () -> Unit,
+    onBluetooth: () -> Unit,
+    onNfc: () -> Unit,
     onSelftest: () -> Unit
 ) {
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
@@ -109,6 +111,8 @@ fun ToolsScreen(
             ToolCard(Icons.Filled.Search, "Web-Sonden", "robots.txt + Wortliste: .git, .env, Backups, Admin-Flächen, Actuator", onWebProbe)
             ToolCard(Icons.Filled.List, "Exploit-Datenbank", "Lokale CVE-DB mit Banner-Matching, per URL importierbar", onExploits)
             ToolCard(Icons.Filled.Send, "Bot-Fleet", "Agenten auf autorisierten Hosts steuern, Scans verteilen", onFleet)
+            ToolCard(Icons.Filled.List, "Bluetooth Pen-Test", "Discovery + BLE, Exploit-DB (BlueBorne, BlueFrag, KNOB, BIAS …)", onBluetooth)
+            ToolCard(Icons.Filled.LocationOn, "NFC", "Tags erfassen (UID/NDEF) und datenseitig imitieren (HCE)", onNfc)
             ToolCard(
                 Icons.Filled.CheckCircle, "Selbsttest (localhost)",
                 "Startet einen absichtlich verwundbaren Testserver auf 127.0.0.1 und auditet ihn – " +
