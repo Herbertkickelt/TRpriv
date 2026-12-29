@@ -30,7 +30,7 @@ object VulnProbe {
     private const val READ_TIMEOUT = 5000
     private const val MAX_PARALLEL = 4
 
-    private val HTTP_PORTS = setOf(80, 443, 3000, 5000, 5601, 8000, 8008, 8080, 8081, 8443, 8888, 9200)
+    private val HTTP_PORTS = setOf(80, 443, 3000, 5000, 5601, 8000, 8008, 8080, 8081, 8123, 8443, 8888, 9200)
 
     /** Führt alle passenden Sonden gegen die offenen Ports eines Hosts aus. */
     suspend fun probe(

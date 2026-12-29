@@ -11,7 +11,7 @@ class ReconEngine {
 
     data class Progress(val host: String, val message: String)
 
-    private val httpishPorts = setOf(80, 443, 3000, 5000, 5601, 8000, 8008, 8080, 8081, 8443, 8888, 9200)
+    private val httpishPorts = setOf(80, 443, 3000, 5000, 5601, 8000, 8008, 8080, 8081, 8123, 8443, 8888, 9200)
 
     suspend fun scanTarget(
         target: Target,

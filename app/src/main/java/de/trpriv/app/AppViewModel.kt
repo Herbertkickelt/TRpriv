@@ -12,6 +12,7 @@ import de.trpriv.app.core.automation.RescanWorker
 import de.trpriv.app.core.fleet.AgentReport
 import de.trpriv.app.core.fleet.FleetController
 import de.trpriv.app.core.recon.FindingAnalyzer
+import de.trpriv.app.core.selftest.LocalTestServer
 import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.data.Authorization
 import de.trpriv.app.data.AuthorizationLock
@@ -44,6 +45,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Bot-Fleet: Agent-Server (HTTP), Task-Queue, Agent-Verwaltung. */
     val fleet = FleetController()
+
+    /** Lokaler Testserver (Selbsttest am eigenen Gerät, bindet nur 127.0.0.1). */
+    val selftestPort: Int get() = LocalTestServer.boundPort
+
+    /**
+     * Selbsttest: startet den lokalen Testserver, legt/aktualisiert die Kampagne
+     * «Localhost-Selbsttest» (Ziel 127.0.0.1:<port>) an und startet das Auto-Audit.
+     * [onReady] liefert die Kampagnen-ID für die Navigation.
+     */
+    fun runSelftest(onReady: (String) -> Unit) {
+        val port = LocalTestServer.start()
+        if (port <= 0) {
+            _scanState.value = ScanState(null, false, listOf("Selbsttest-Server konnte nicht starten (Port belegt?)."))
+            return
+        }
+        val id = "selftest-localhost"
+        val campaign = Campaign(
+            id = id,
+            name = "Localhost-Selbsttest",
+            client = "Eigenes Gerät",
+            targets = listOf(
+                Target(id = "selftest-target", host = "127.0.0.1", ports = "$port")
+            ),
+            createdAt = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            store.save(campaign)
+            onReady(id)
+            // Kurz warten, bis der Detail-Screen die Kampagne geladen hat, dann Audit starten.
+            kotlinx.coroutines.delay(500)
+            startFullAudit(store.campaigns.value.firstOrNull { it.id == id } ?: campaign)
+        }
+    }
 
     data class ScanState(
         val campaignId: String? = null,

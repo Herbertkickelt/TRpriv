@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
@@ -62,7 +63,8 @@ fun ToolsScreen(
     onExploits: () -> Unit,
     onFleet: () -> Unit,
     onTls: () -> Unit,
-    onWebProbe: () -> Unit
+    onWebProbe: () -> Unit,
+    onSelftest: () -> Unit
 ) {
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
 
@@ -107,6 +109,12 @@ fun ToolsScreen(
             ToolCard(Icons.Filled.Search, "Web-Sonden", "robots.txt + Wortliste: .git, .env, Backups, Admin-Flächen, Actuator", onWebProbe)
             ToolCard(Icons.Filled.List, "Exploit-Datenbank", "Lokale CVE-DB mit Banner-Matching, per URL importierbar", onExploits)
             ToolCard(Icons.Filled.Send, "Bot-Fleet", "Agenten auf autorisierten Hosts steuern, Scans verteilen", onFleet)
+            ToolCard(
+                Icons.Filled.CheckCircle, "Selbsttest (localhost)",
+                "Startet einen absichtlich verwundbaren Testserver auf 127.0.0.1 und auditet ihn – " +
+                    "prüft alle Detektoren am eigenen Gerät",
+                onSelftest
+            )
         }
     }
 

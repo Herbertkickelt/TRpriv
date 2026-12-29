@@ -64,7 +64,12 @@ fun AppNav(vm: AppViewModel) {
                 onExploits = { nav.navigate(Routes.EXPLOITDB) },
                 onFleet = { nav.navigate(Routes.FLEET) },
                 onTls = { nav.navigate(Routes.TLS) },
-                onWebProbe = { nav.navigate(Routes.WEBPROBE) }
+                onWebProbe = { nav.navigate(Routes.WEBPROBE) },
+                onSelftest = {
+                    vm.runSelftest { id ->
+                        nav.navigate("detail/$id")
+                    }
+                }
             )
         }
         composable(Routes.WIFI) { WifiScreen(vm, onBack = { nav.popBackStack() }) }
