@@ -6,11 +6,13 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URLDecoder
 
 /**
  * Absichtlich verwundbarer HTTP-Testserver für 127.0.0.1 (Selbsttest).
  * Dient ausschließlich dazu, die eigenen Detektoren (Recon, Vuln-Sonden,
- * Web-Sonden, SQLi-Heuristik, Exploit-Matching) am eigenen Gerät zu verifizieren.
+ * Web-Sonden, SQLi-Heuristik, XSS-Reflexion, CORS-/Cookie-Audit,
+ * Exploit-Matching) am eigenen Gerät zu verifizieren.
  * Bindet sich bewusst nur an localhost – keine externe Erreichbarkeit.
  */
 object LocalTestServer {
@@ -71,56 +73,107 @@ object LocalTestServer {
 
                     val path = rawPath.substringBefore('?')
                     val query = rawPath.substringAfter('?', "")
-                    val (status, contentType, body) = route(method, path, query)
-                    respond(s, status, contentType, body)
+                    val r = route(method, path, query)
+                    respond(s, r)
                 }
             }
         }.apply { isDaemon = true }.start()
     }
 
-    private fun route(method: String, path: String, query: String): Triple<Int, String, String> {
+    /** Antwort einer Route: Status, Content-Type, Body und zusätzliche Header (z. B. CORS/Set-Cookie). */
+    private data class Response(
+        val status: Int,
+        val contentType: String,
+        val body: String,
+        val extraHeaders: List<String> = emptyList()
+    )
+
+    private fun route(method: String, path: String, query: String): Response {
         // Standard-Header: „verwundbare“ alte Software → Banner-Matching (CVE-2021-41773, Heartbleed)
         return when {
             // SQLi-Sonde: reflektiert mit MySQL-Fehlermarker, wenn der id-ParameterQuotes enthält
             path == "/" && query.contains("id=") ->
                 if (query.contains("'") || query.contains("\"") || query.contains("SLEEP")) {
-                    Triple(200, "text/html",
+                    Response(200, "text/html",
                         "<html><body>Warning: you have an error in your sql syntax; check the manual " +
                             "near '${query.replace('&', ' ')}' at line 1</body></html>")
                 } else {
-                    Triple(200, "text/html", "<html><body>Item 1</body></html>")
+                    Response(200, "text/html", "<html><body>Item 1</body></html>")
                 }
+            // XSS-Sonde: reflektiert den q-Parameter ungefiltert (Text-Kontext, MEDIUM)
+            path == "/" && queryParams(query).containsKey("q") ->
+                Response(200, "text/html", "<html><body>Suche: ${queryParams(query)["q"] ?: ""}</body></html>")
+            // XSS-Sonde (encoded): reflektiert den e-Parameter HTML-encoded → kein Finding
+            path == "/" && queryParams(query).containsKey("e") -> {
+                val enc = (queryParams(query)["e"] ?: "")
+                    .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                Response(200, "text/html", "<html><body>Suche: $enc</body></html>")
+            }
             path == "/" || path.isEmpty() ->
-                Triple(200, "text/html",
+                Response(200, "text/html",
                     "<html><head><title>TRpriv Selbsttest</title></head><body>" +
-                        "<h1>TRpriv Local Test Target</h1><p>?id=1 für SQLi-Sonde</p></body></html>")
+                        "<h1>TRpriv Local Test Target</h1><p>?id=1 SQLi, ?q=x XSS, ?e=x XSS (encoded)</p></body></html>")
+            // CORS/Cookie-Sonde: reflektiert die Proben-Origin und setzt ein Cookie ohne Härtungs-Flags
+            path == "/api/data" ->
+                Response(200, "application/json",
+                    """{"data":[1,2,3],"note":"selftest"}""",
+                    listOf(
+                        "Access-Control-Allow-Origin: https://trpriv-probe.example",
+                        "Access-Control-Allow-Credentials: true",
+                        "Set-Cookie: sid=secret123; Path=/"
+                    ))
+            // CORS-Sonde: Wildcard-ACAO mit Credentials (→ Eskalation auf HIGH) + zwei Cookies
+            path == "/api/open" ->
+                Response(200, "application/json",
+                    """{"open":true}""",
+                    listOf(
+                        "Access-Control-Allow-Origin: *",
+                        "Access-Control-Allow-Credentials: true",
+                        "Set-Cookie: sid=opensesame; Path=/",
+                        "Set-Cookie: theme=dark; Path=/"
+                    ))
+            // CORS-Sonde: ACAO «null» (Sandbox-Iframe-Angriffsfläche)
+            path == "/api/null" ->
+                Response(200, "application/json",
+                    """{"null":true}""",
+                    listOf("Access-Control-Allow-Origin: null"))
             path == "/.env" ->
-                Triple(200, "text/plain", "DB_PASSWORD=supersecret\nAPI_KEY=trpriv-selftest\nDEBUG=true\n")
+                Response(200, "text/plain", "DB_PASSWORD=supersecret\nAPI_KEY=trpriv-selftest\nDEBUG=true\n")
             path == "/actuator/env" ->
-                Triple(200, "application/json",
+                Response(200, "application/json",
                     """{"propertySources":[{"name":"selftest"}],"activeProfiles":["default"]}""")
             path == "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php" ->
-                Triple(200, "text/html", "<?php echo 'selftest-phpunit-endpoint'; ?>")
+                Response(200, "text/html", "<?php echo 'selftest-phpunit-endpoint'; ?>")
             path == "/console" ->
-                Triple(200, "text/html",
+                Response(200, "text/html",
                     "<html><head><title>Werkzeug Debugger</title></head><body>Werkzeug Console selftest</body></html>")
             path == "/backup.zip" || path == "/wp-login.php" ->
-                Triple(200, "text/plain", "selftest")
+                Response(200, "text/plain", "selftest")
             // Soft-404-Nicht-Treffer (unterschiedliche Länge, ohne 404-Marker)
-            else -> Triple(404, "text/plain", "no such path on the selftest target ($path)")
+            else -> Response(404, "text/plain", "no such path on the selftest target ($path)")
         }
     }
 
-    private fun respond(socket: Socket, status: Int, contentType: String, body: String) {
-        val bytes = body.toByteArray(Charsets.UTF_8)
-        val reason = when (status) { 200 -> "OK"; else -> "Not Found" }
+    /** Parst „a=1&b=2“ (Werte URL-decoded) – für die q-Reflexions-Sonde. */
+    private fun queryParams(query: String): Map<String, String> = query.split('&')
+        .filter { it.contains('=') }
+        .associate {
+            val k = it.substringBefore('=').trim()
+            val v = it.substringAfter('=')
+            k to runCatching { URLDecoder.decode(v, "UTF-8") }.getOrDefault(v)
+        }
+
+    private fun respond(socket: Socket, r: Response) {
+        val bytes = r.body.toByteArray(Charsets.UTF_8)
+        val reason = when (r.status) { 200 -> "OK"; else -> "Not Found" }
         val out = socket.getOutputStream()
-        out.write(
-            ("HTTP/1.1 $status $reason\r\n" +
-                "Content-Type: $contentType; charset=utf-8\r\n" +
-                "Server: Apache/2.4.49 (Unix) OpenSSL/1.0.1e\r\n" +
-                "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray()
-        )
+        val head = StringBuilder()
+            .append("HTTP/1.1 ${r.status} $reason\r\n")
+            .append("Content-Type: ${r.contentType}; charset=utf-8\r\n")
+            .append("Server: Apache/2.4.49 (Unix) OpenSSL/1.0.1e\r\n")
+        r.extraHeaders.forEach { head.append(it).append("\r\n") }
+        head.append("Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
+        out.write(head.toString().toByteArray())
         out.write(bytes)
         out.flush()
     }

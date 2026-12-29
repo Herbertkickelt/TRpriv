@@ -1,6 +1,6 @@
 # TRpriv
 
-**TRpriv** ist eine native Android-App (Kotlin/Jetpack Compose), die ein komplettes Red-Team im IT-Sicherheitsbereich ersetzt: Engagement-Verwaltung, autorisierte Recon (Portscan, Banner-Grab, HTTP-Fingerprinting), automatische Finding-Analyse, Exploit-DB-Matching, verteilte Bot-Fleet, SQLi-Detektion und Report-Generierung – alles auf einem Gerät, ohne externes Team.
+**TRpriv** ist eine native Android-App (Kotlin/Jetpack Compose), die ein komplettes Red-Team im IT-Sicherheitsbereich ersetzt: Engagement-Verwaltung, autorisierte Recon (Portscan, Banner-Grab, HTTP-Fingerprinting), automatische Finding-Analyse, Exploit-DB-Matching, verteilte Bot-Fleet, SQLi-Detektion, Web-Härte-Prüfungen (XSS-Reflexion, CORS, Cookie-Flags) und Report-Generierung – alles auf einem Gerät, ohne externes Team.
 
 **CI:** Jeder Push auf `main` kompiliert automatisch (GitHub Actions) – Debug- und Release-APK liegen als Artifacts bereit.
 
@@ -37,13 +37,29 @@
 | **CVSS 3.1** | vollständiger Base-Score-Rechner mit Vector-String pro Finding; Severity-Ableitung aus Score |
 | **Exploit-DB-Import** | Einträge per URL nachladen (validiert, per ID mit Bestand verschmolzen, in filesDir persistiert) |
 
+### Phase 4 – Web-Härte & Automatisierung (v0.4.0)
+
+| Modul | Funktion |
+|---|---|
+| **Audit-Pipeline / Auto-Audit** | eine Pipeline pro Ziel: Recon → aktive Vuln-Sonden → TLS-Audit → Web-Sonden → SQLi-/XSS-Prüfung (GET-Parameter, plus Auto-Kandidaten ?id=1/?q=1 auf Web-Roots) → CORS-/Cookie-Audit → Finding-Merge mit Persistenz; gleicher Ablauf für manuellen Scan, Auto-Audit und Rescan |
+| **Periodische Rescans** | WorkManager-Periodik pro Engagement (`autoRescanHours`) – läuft die volle Audit-Pipeline im Hintergrund und persistiert neue Findings |
+| **Vuln-Sonden** | aktive, rein lesende Prüfungen auf offenen Ports: prüft live, ob bekannte, häufig ausgenutzte Lücken tatsächlich erreichbar sind (keine Exploit-Payloads, kein Datenabfluss) |
+| **Ziel-Findung ohne IP** | nmap Host-Discovery (Befehl für Termux + `-sn`-Output-Parsing) plus passive crt.sh-Zertifikatstransparenz: Hostnamen einer Domain sammeln und zu IPs auflösen |
+| **Selbsttest-Server** | absichtlich verwundbarer HTTP-Server auf 127.0.0.1 (SQLi-, XSS- und XSS-encoded-Sonden, CORS-/Cookie-Routen, Banner-Matching) – verifiziert die Web-Detektoren (SQLi, XSS, Pfad-/Vuln-Sonden) am eigenen Gerät; CORS-/Cookie-Audit per Unit-Test |
+| **Bluetooth Pen-Test** | klassische Discovery + BLE-Scan: Name, MAC, RSSI, Geräteklassifizierung, Service-UUIDs |
+| **BT-Exploit-DB** | Bluetooth-Exploit-Muster (BlueBorne, BlueFrag, KNOB, BIAS …) gegen die Signatur gefundener Geräte |
+| **NFC** | Tags erfassen (UID, Tech-Liste, NDEF-Text) und datenseitig imitieren (HCE, Emulations-Store) |
+| **XSS-Reflexionstest** | GET-only: eindeutiger harmloser Marker pro Parameter (nie ausführbarer Payload); Kontext-Analyse der Reflektion (JS → CRITICAL, Attribut → HIGH, Text → MEDIUM); HTML-Encoding wird erkannt und nicht als Finding gewertet |
+| **CORS- & Cookie-Audit** | GET mit Proben-Origin: Wildcard/Origin-Reflexion/`null` als ACAO (mit `Credentials: true` eine Stufe härter, max. CRITICAL) plus Set-Cookie-Flags (HttpOnly/Secure/SameSite) aus derselben Antwort, Cookie-Wert anonymisiert |
+
 ## Bedienung (Kurzfassung)
 
 1. Engagement anlegen (`+`) – Name, Auftraggeber, Ziele (Host + Ports), **Autorisierung** (Freigabe-Name, Referenz, Gültigkeitszeitraum)
 2. Im Detail-Screen **Recon starten** – live Log, offene Ports, HTTP-Fingerprint, automatisch abgeleitete Feststellungen + passende Exploits (DB-Match)
-3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, Exploit-DB, Bot-Fleet; Findings jeweils in ein Engagement speichern
-4. **Bot-Fleet**: Agent-Server starten → Agent-Script auf autorisierten Host kopieren → Tasks zuweisen → Ergebnisse ins Engagement übernehmen
-5. **Report erzeugen** – Markdown-Report mit Fix-Rate, CVSS-Angaben und Lifecycle-Status; ansehen & teilen (Status → „Berichtet“)
+3. **Tools** (Top-Bar) – WLAN, Netzwerk, nmap, SQLi, TLS-Audit, Web-Sonden, **Web-Härte-Check** (XSS-Reflexion, CORS, Cookie-Flags), Exploit-DB, Bot-Fleet, Bluetooth, NFC; Findings jeweils in ein Engagement speichern
+4. **Bot-Fleet**: Agent-Server starten → Agent-Script auf autorisierten Hosts kopieren → Tasks zuweisen → Ergebnisse ins Engagement übernehmen
+5. **Selbsttest & Automation** – «Selbsttest» startet den verwundbaren Localhost-Server und auditiert ihn komplett (verifiziert die Web-Detektoren SQLi, XSS, Pfad-/Vuln-Sonden am eigenen Gerät); pro Engagement periodische Rescans aktivierbar
+6. **Report erzeugen** – Markdown-Report mit Fix-Rate, CVSS-Angaben und Lifecycle-Status; ansehen & teilen (Status → „Berichtet“)
 
 ## Build
 
@@ -72,15 +88,22 @@ app/src/main/java/de/trpriv/app/
 │   ├── nmap/                # NmapCommandBuilder, NmapOutputParser
 │   ├── sqli/SqlInjectionTester.kt
 │   ├── tls/TlsAuditor.kt
-│   ├── web/DirectoryProbe.kt
+│   ├── web/                 # DirectoryProbe, XssReflectionTester, CorsAuditor
+│   ├── vuln/VulnProbe.kt
+│   ├── discovery/TargetDiscovery.kt
+│   ├── automation/          # AuditPipeline (Auto-Audit), RescanWorker (periodische Rescans)
+│   ├── selftest/LocalTestServer.kt
+│   ├── bt/                  # BluetoothScanSession, BtExploitDb
+│   ├── nfc/                 # NfcReader, NfcHceService, NfcEmulationStore
 │   ├── report/Cvss31.kt
 │   ├── exploits/ExploitDb.kt + assets/exploits.json
 │   ├── fleet/               # FleetController (HTTP-Agent-Server), AgentScriptGenerator
 │   ├── wifi/WifiScanner.kt
 │   ├── net/NetworkScanner.kt
 │   └── report/ReportGenerator.kt
-└── ui/                      # Screens: Liste, Editor, Detail (Scan/nmap/Exploits), Report,
-                             # Tools-Hub, WLAN, Netzwerk, SQLi, Exploit-DB, Fleet
+└── ui/                      # Screens: Liste, Editor, Detail (Scan/nmap/Exploits/Zielfindung), Report,
+                             # Tools-Hub, WLAN, Netzwerk, SQLi, TLS, Web-Sonden, Web-Härte, Exploit-DB,
+                             # Fleet, Bluetooth, NFC
 ```
 
 ## Rechtliches

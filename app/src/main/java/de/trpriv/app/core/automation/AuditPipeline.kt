@@ -5,7 +5,9 @@ import de.trpriv.app.core.recon.PortScanner
 import de.trpriv.app.core.recon.ReconEngine
 import de.trpriv.app.core.sqli.SqlInjectionTester
 import de.trpriv.app.core.vuln.VulnProbe
+import de.trpriv.app.core.web.CorsAuditor
 import de.trpriv.app.core.web.DirectoryProbe
+import de.trpriv.app.core.web.XssReflectionTester
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.CampaignStatus
 import de.trpriv.app.data.CampaignStore
@@ -16,7 +18,8 @@ import java.util.UUID
 
 /**
  * Zentrale Audit-Pipeline: Recon → aktive Vuln-Sonden → TLS-Audit → Web-Sonden →
- * SQLi-Prüfung (nur bei URLs mit GET-Parametern) → Finding-Merge + Persistenz.
+ * SQLi-/XSS-Prüfung (URLs mit GET-Parametern, plus Auto-Kandidaten ?id=1/?q=1 auf
+ * Web-Roots) → CORS-/Cookie-Audit → Finding-Merge + Persistenz.
  * Wird vom manuellen Scan, dem Auto-Audit (AppViewModel) und dem periodischen
  * Rescan-Worker (RescanWorker) gleichermaßen genutzt.
  */
@@ -83,10 +86,13 @@ object AuditPipeline {
         return candidates.filter { (it.target to it.title) !in seen }
     }
 
-    /** TLS-Audit + Web-Sonden + SQLi für ein Scan-Ergebnis (Auto-Audit-Erweiterung). */
+    /** TLS-Audit + Web-Sonden + SQLi/XSS + CORS/Cookie für ein Scan-Ergebnis (Auto-Audit-Erweiterung). */
     private object TlsAndWeb {
         suspend fun audit(result: ScanResult, onLog: suspend (String) -> Unit): List<Finding> {
             val out = mutableListOf<Finding>()
+            val sqli = SqlInjectionTester()
+            val xss = XssReflectionTester()
+            val cors = CorsAuditor()
 
             val https = result.ports.filter { it.port == 443 || it.port == 8443 }
             for (p in https) {
@@ -98,19 +104,27 @@ object AuditPipeline {
                 onLog("Web-Sonden ${h.url} …")
                 out += DirectoryProbe.probe(h.url) { onLog(it) }
 
+                onLog("CORS-/Cookie-Audit ${h.url} …")
+                out += cors.toFindings(cors.audit(h.url, emptyMap()) { onLog(it) })
+
                 if (h.url.contains("?")) {
                     onLog("SQLi-Prüfung ${h.url} …")
-                    out += SqlInjectionTester().test(h.url, emptyMap()) { onLog(it) }
+                    out += sqli.test(h.url, emptyMap()) { onLog(it) }
                         .map { it.toFinding() }
+                    onLog("XSS-Prüfung ${h.url} …")
+                    out += xss.toFindings(xss.test(h.url, emptyMap()) { onLog(it) })
                 }
             }
 
-            // Auto-SQLi: Sonden-Endpunkte mit Parameter-Vermutung (id=1) gegen gefundene Web-Roots.
+            // Auto-SQLi/XSS: Sonden-Endpunkte mit Parameter-Vermutung (id=1/q=1) gegen gefundene Web-Roots.
             for (h in result.http.take(3)) {
-                val candidate = h.url.trimEnd('/') + "/?id=1"
-                onLog("SQLi-Kandidat: $candidate")
-                out += SqlInjectionTester().test(candidate, emptyMap()) { onLog(it) }
+                val sqliCandidate = h.url.trimEnd('/') + "/?id=1"
+                onLog("SQLi-Kandidat: $sqliCandidate")
+                out += sqli.test(sqliCandidate, emptyMap()) { onLog(it) }
                     .map { it.toFinding() }
+                val xssCandidate = h.url.trimEnd('/') + "/?q=1"
+                onLog("XSS-Kandidat: $xssCandidate")
+                out += xss.toFindings(xss.test(xssCandidate, emptyMap()) { onLog(it) })
             }
             return out
         }

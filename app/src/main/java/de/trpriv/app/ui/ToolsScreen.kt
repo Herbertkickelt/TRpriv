@@ -42,10 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.trpriv.app.AppViewModel
+import de.trpriv.app.R
 import de.trpriv.app.data.AuthorizationLock
 import de.trpriv.app.data.Campaign
 import de.trpriv.app.data.Target
@@ -66,6 +69,7 @@ fun ToolsScreen(
     onWebProbe: () -> Unit,
     onBluetooth: () -> Unit,
     onNfc: () -> Unit,
+    onWebAudit: () -> Unit,
     onSelftest: () -> Unit
 ) {
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
@@ -109,6 +113,7 @@ fun ToolsScreen(
             ToolCard(Icons.Filled.Warning, "SQL-Injection-Test", "Heuristischer Detektor: fehler-/booles-/zeitbasiert", onSqli)
             ToolCard(Icons.Filled.Lock, "TLS-Audit", "Protokolle, Cipher, Zertifikat (Ablauf/Self-Signed/Hostname), HSTS", onTls)
             ToolCard(Icons.Filled.Search, "Web-Sonden", "robots.txt + Wortliste: .git, .env, Backups, Admin-Flächen, Actuator", onWebProbe)
+            ToolCard(painterResource(R.drawable.ic_shield), "Web-Härte-Check", "XSS-Reflexion, CORS-Fehlkonfiguration, Cookie-Flags (HttpOnly/Secure/SameSite)", onWebAudit)
             ToolCard(Icons.Filled.List, "Exploit-Datenbank", "Lokale CVE-DB mit Banner-Matching, per URL importierbar", onExploits)
             ToolCard(Icons.Filled.Send, "Bot-Fleet", "Agenten auf autorisierten Hosts steuern, Scans verteilen", onFleet)
             ToolCard(Icons.Filled.List, "Bluetooth Pen-Test", "Discovery + BLE, Exploit-DB (BlueBorne, BlueFrag, KNOB, BIAS …)", onBluetooth)
@@ -116,7 +121,7 @@ fun ToolsScreen(
             ToolCard(
                 Icons.Filled.CheckCircle, "Selbsttest (localhost)",
                 "Startet einen absichtlich verwundbaren Testserver auf 127.0.0.1 und auditet ihn – " +
-                    "prüft alle Detektoren am eigenen Gerät",
+                    "verifiziert die Web-Detektoren am eigenen Gerät",
                 onSelftest
             )
         }
@@ -192,6 +197,22 @@ private fun ToolCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit
+) = ToolCard({ Icon(icon, null, tint = MaterialTheme.colorScheme.primary) }, title, subtitle, onClick)
+
+@Composable
+private fun ToolCard(
+    painter: Painter,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) = ToolCard({ Icon(painter, null, tint = MaterialTheme.colorScheme.primary) }, title, subtitle, onClick)
+
+@Composable
+private fun ToolCard(
+    icon: @Composable () -> Unit,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
 ) {
     Card(
         Modifier
@@ -199,7 +220,7 @@ private fun ToolCard(
             .clickable { onClick() }
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            icon()
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)

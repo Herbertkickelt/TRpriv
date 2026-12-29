@@ -21,6 +21,7 @@ object Routes {
     const val WEBPROBE = "webprobe"
     const val BLUETOOTH = "bluetooth"
     const val NFC = "nfc"
+    const val WEBAUDIT = "webaudit"
 }
 
 @Composable
@@ -69,6 +70,7 @@ fun AppNav(vm: AppViewModel) {
                 onWebProbe = { nav.navigate(Routes.WEBPROBE) },
                 onBluetooth = { nav.navigate(Routes.BLUETOOTH) },
                 onNfc = { nav.navigate(Routes.NFC) },
+                onWebAudit = { nav.navigate(Routes.WEBAUDIT) },
                 onSelftest = {
                     vm.runSelftest { id ->
                         nav.navigate("detail/$id")
@@ -85,5 +87,6 @@ fun AppNav(vm: AppViewModel) {
         composable(Routes.WEBPROBE) { WebProbeScreen(vm, onBack = { nav.popBackStack() }) }
         composable(Routes.BLUETOOTH) { BluetoothScreen(vm, onBack = { nav.popBackStack() }) }
         composable(Routes.NFC) { NfcScreen(vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.WEBAUDIT) { WebAuditScreen(vm, onBack = { nav.popBackStack() }) }
     }
 }
